@@ -34,7 +34,7 @@ export class ProjectExportService {
 		const lineIds = lines.map((l) => l.id!);
 		const viewIds = views.map((v) => v.id!);
 
-		const [routePoints, anchorPoints, viewStations] = await Promise.all([
+		const [routePoints, anchorPoints, viewStations, tunnelOrders, cornerRadii] = await Promise.all([
 			lineIds.length > 0
 				? db.routePoints.where('lineId').anyOf(lineIds).toArray()
 				: Promise.resolve([] as RoutePoint[]),
@@ -43,7 +43,9 @@ export class ProjectExportService {
 				: Promise.resolve([] as AnchorPoint[]),
 			viewIds.length > 0
 				? db.viewStations.where('viewId').anyOf(viewIds).toArray()
-				: Promise.resolve([] as ViewStation[])
+				: Promise.resolve([] as ViewStation[]),
+			db.tunnelOrders.where({ projectId }).toArray(),
+			db.cornerRadii.where({ projectId }).toArray()
 		]);
 
 		const zip = new JSZip();
@@ -122,6 +124,7 @@ export class ProjectExportService {
 			'anchorPoints.json',
 			JSON.stringify(
 				anchorPoints.map((ap) => ({
+					_exportId: ap.id!,
 					_lineExportId: ap.lineId,
 					schematicX: ap.schematicX,
 					schematicY: ap.schematicY,
@@ -159,6 +162,28 @@ export class ProjectExportService {
 					interchangeBadgeMode: vs.interchangeBadgeMode,
 					interchangeBadgeDirection: vs.interchangeBadgeDirection,
 					_hiddenInterchangeLineExportIds: vs.hiddenInterchangeLineIds ?? []
+				}))
+			)
+		);
+
+		zip.file(
+			'tunnelOrders.json',
+			JSON.stringify(
+				tunnelOrders.map((e) => ({
+					tunnelKey: e.tunnelKey,
+					lineIds: e.lineIds,
+					...(e.viewId !== undefined ? { _viewExportId: e.viewId } : {})
+				}))
+			)
+		);
+
+		zip.file(
+			'cornerRadii.json',
+			JSON.stringify(
+				cornerRadii.map((e) => ({
+					cornerKey: e.cornerKey,
+					radius: e.radius,
+					...(e.viewId !== undefined ? { _viewExportId: e.viewId } : {})
 				}))
 			)
 		);

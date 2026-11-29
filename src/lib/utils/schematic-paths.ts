@@ -221,6 +221,34 @@ export function buildTunnels(
 	return { basePaths, tunnels };
 }
 
+export function computeSegmentUniverse(
+	lines: { id?: number }[],
+	routePoints: RoutePoint[],
+	anchorPoints: {
+		id?: number;
+		lineId: number;
+		schematicX: number;
+		schematicY: number;
+		order: number;
+	}[],
+	stationPosition: (stationId: number) => Point | null
+): { tunnelKeys: Set<string>; cornerKeys: Set<string> } {
+	const { tunnels, basePaths } = buildTunnels(
+		lines,
+		routePoints,
+		anchorPoints,
+		stationPosition,
+		new Set()
+	);
+	const cornerKeys = new Set<string>();
+	for (const path of basePaths.values()) {
+		for (let i = 1; i < path.length - 1; i++) {
+			if (isCornerVertex(path[i - 1], path[i], path[i + 1])) cornerKeys.add(path[i].token);
+		}
+	}
+	return { tunnelKeys: new Set(tunnels.keys()), cornerKeys };
+}
+
 function isPointOnSegment(p: Point, a: Point, b: Point): boolean {
 	const px = p.x,
 		py = p.y;

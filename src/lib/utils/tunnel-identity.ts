@@ -60,6 +60,44 @@ export function cornerKeyOf(v: PathVertex): string {
 	return v.token;
 }
 
+function remapToken(
+	token: string,
+	stationMap: Map<number, number>,
+	anchorMap: Map<number, number>
+): string {
+	const code = token.charCodeAt(0);
+	if (code === 115) {
+		const mapped = stationMap.get(Number(token.slice(1)));
+		return mapped != null ? `s${mapped}` : token;
+	}
+	if (code === 97) {
+		const mapped = anchorMap.get(Number(token.slice(1)));
+		return mapped != null ? `a${mapped}` : token;
+	}
+	if (code === 98 && token.charCodeAt(1) === 45) {
+		const inner = token.slice(2);
+		const sep = inner.indexOf('-');
+		if (sep > 0) {
+			const a = remapToken(inner.slice(0, sep), stationMap, anchorMap);
+			const b = remapToken(inner.slice(sep + 1), stationMap, anchorMap);
+			return bendToken(a, b);
+		}
+	}
+	return token;
+}
+
+export function remapSegmentKey(
+	key: string,
+	stationMap: Map<number, number>,
+	anchorMap: Map<number, number>
+): string {
+	const sep = key.indexOf(';');
+	if (sep < 0) return remapToken(key, stationMap, anchorMap);
+	const a = remapToken(key.slice(0, sep), stationMap, anchorMap);
+	const b = remapToken(key.slice(sep + 1), stationMap, anchorMap);
+	return a <= b ? `${a};${b}` : `${b};${a}`;
+}
+
 export function tunnelBandWidth(lineCount: number): number {
 	return Math.max(lineCount * LINE_SPACING + 16, 24);
 }

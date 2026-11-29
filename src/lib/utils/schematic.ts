@@ -11,7 +11,7 @@ export {
 	scaleDashPattern
 } from './geometry';
 export type { Point } from './geometry';
-export { buildTunnels } from './schematic-paths';
+export { buildTunnels, computeSegmentUniverse } from './schematic-paths';
 export type { Tunnel } from './schematic-paths';
 export { computeLineOffsets, getOffsetPath, createPathFromPoints } from './schematic-offsets';
 export {
@@ -19,6 +19,7 @@ export {
 	coordKey,
 	hitTestSegment,
 	isCornerVertex,
+	remapSegmentKey,
 	tunnelBandWidth,
 	tunnelKeyOf
 } from './tunnel-identity';

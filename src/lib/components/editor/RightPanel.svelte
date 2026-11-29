@@ -6,8 +6,7 @@
 	import StationProperties from './StationProperties.svelte';
 	import TypeProperties from './TypeProperties.svelte';
 	import ProjectProperties from './ProjectProperties.svelte';
-	import TunnelProperties from './TunnelProperties.svelte';
-	import CornerProperties from './CornerProperties.svelte';
+	import SegmentPanel from './properties/SegmentPanel.svelte';
 
 	let { width = $bindable(320) }: { width: number } = $props();
 
@@ -63,9 +62,9 @@
 		{:else if editorState.rightTab === 'station' && (hasStation || hasAnchor)}
 			<StationProperties />
 		{:else if editorState.rightTab === 'tunnel' && hasTunnel}
-			<TunnelProperties />
+			<SegmentPanel />
 		{:else if editorState.rightTab === 'corner' && editorState.selectedCorner}
-			<CornerProperties />
+			<SegmentPanel />
 		{/if}
 	</div>
 </aside>

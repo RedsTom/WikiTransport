@@ -15,7 +15,7 @@ import type {
 } from '../types';
 import { SvelteSet } from 'svelte/reactivity';
 import { LineService } from '../services/LineService';
-import { buildTunnels, computeLineOffsets } from '$lib/utils/schematic';
+import { buildTunnels, computeLineOffsets, computeSegmentUniverse } from '$lib/utils/schematic';
 import { isCornerVertex } from '$lib/utils/tunnel-identity';
 import { StationService } from '../services/StationService';
 import { TransitTypeService } from '../services/TransitTypeService';
@@ -240,23 +240,10 @@ export class EditorState {
 	private segmentUniverse(): { tunnelKeys: Set<string>; cornerKeys: Set<string> } | null {
 		if (!this.project) return null;
 		try {
-			const { tunnels, basePaths } = buildTunnels(
-				this.lines,
-				this.routePoints,
-				this.anchorPoints,
-				(id) => {
-					const s = this.stationMap.get(id);
-					return s ? this.stationPosition(s) : null;
-				},
-				new SvelteSet<number>()
-			);
-			const cornerKeys = new Set<string>();
-			for (const path of basePaths.values()) {
-				for (let i = 1; i < path.length - 1; i++) {
-					if (isCornerVertex(path[i - 1], path[i], path[i + 1])) cornerKeys.add(path[i].token);
-				}
-			}
-			return { tunnelKeys: new Set(tunnels.keys()), cornerKeys };
+			return computeSegmentUniverse(this.lines, this.routePoints, this.anchorPoints, (id) => {
+				const s = this.stationMap.get(id);
+				return s ? this.stationPosition(s) : null;
+			});
 		} catch {
 			return null;
 		}

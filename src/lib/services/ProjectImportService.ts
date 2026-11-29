@@ -1,5 +1,6 @@
 import { db } from './Database';
 import JSZip from 'jszip';
+import { remapSegmentKey } from '$lib/utils/tunnel-identity';
 import type {
 	Project,
 	TransitType,
@@ -8,7 +9,9 @@ import type {
 	RoutePoint,
 	AnchorPoint,
 	View,
-	ViewStation
+	ViewStation,
+	TunnelOrderEntry,
+	CornerRadiusEntry
 } from '../types';
 
 const ZIP_MAGIC = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
@@ -77,6 +80,7 @@ export class ProjectImportService {
 		}[] = JSON.parse(await zip.file('routePoints.json')!.async('string'));
 
 		const rawAnchorPoints: {
+			_exportId?: number;
 			_lineExportId: number;
 			schematicX: number;
 			schematicY: number;
@@ -106,6 +110,14 @@ export class ProjectImportService {
 			_hiddenInterchangeLineExportIds?: number[];
 		}[] = JSON.parse(await zip.file('viewStations.json')!.async('string'));
 
+		const tunnelOrdersFile = zip.file('tunnelOrders.json');
+		const rawTunnelOrders: { tunnelKey: string; lineIds: number[]; _viewExportId?: number }[] =
+			tunnelOrdersFile ? JSON.parse(await tunnelOrdersFile.async('string')) : [];
+
+		const cornerRadiiFile = zip.file('cornerRadii.json');
+		const rawCornerRadii: { cornerKey: string; radius: number; _viewExportId?: number }[] =
+			cornerRadiiFile ? JSON.parse(await cornerRadiiFile.async('string')) : [];
+
 		return await db.transaction(
 			'rw',
 			[
@@ -116,7 +128,9 @@ export class ProjectImportService {
 				db.routePoints,
 				db.anchorPoints,
 				db.views,
-				db.viewStations
+				db.viewStations,
+				db.tunnelOrders,
+				db.cornerRadii
 			],
 			async () => {
 				let projectId: number;
@@ -212,15 +226,43 @@ export class ProjectImportService {
 					} as RoutePoint);
 				}
 
+				const anchorExportToNew = new Map<number, number>();
 				for (const ap of rawAnchorPoints) {
-					await db.anchorPoints.add({
+					const newId = (await db.anchorPoints.add({
 						lineId: lineExportToNew.get(ap._lineExportId)!,
 						schematicX: ap.schematicX,
 						schematicY: ap.schematicY,
 						order: ap.order,
 						viewId:
 							ap._viewExportId !== undefined ? viewExportToNew.get(ap._viewExportId) : undefined
-					} as AnchorPoint);
+					} as AnchorPoint)) as number;
+					if (ap._exportId != null) anchorExportToNew.set(ap._exportId, newId);
+				}
+
+				for (const e of rawTunnelOrders) {
+					const lineIds = e.lineIds
+						.map((id) => lineExportToNew.get(id))
+						.filter((id): id is number => id != null);
+					if (lineIds.length === 0) continue;
+					await db.tunnelOrders.add({
+						projectId,
+						viewId:
+							e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined,
+						tunnelKey: remapSegmentKey(e.tunnelKey, stationExportToNew, anchorExportToNew),
+						lineIds,
+						updatedAt: Date.now()
+					} as TunnelOrderEntry);
+				}
+
+				for (const e of rawCornerRadii) {
+					await db.cornerRadii.add({
+						projectId,
+						viewId:
+							e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined,
+						cornerKey: remapSegmentKey(e.cornerKey, stationExportToNew, anchorExportToNew),
+						radius: e.radius,
+						updatedAt: Date.now()
+					} as CornerRadiusEntry);
 				}
 
 				for (const vs of rawViewStations) {
@@ -286,6 +328,8 @@ export class ProjectImportService {
 		if (viewKeys.length > 0) {
 			await db.viewStations.where('viewId').anyOf(viewKeys).delete();
 		}
+		await db.tunnelOrders.where({ projectId }).delete();
+		await db.cornerRadii.where({ projectId }).delete();
 
 		await db.lines.where({ projectId }).delete();
 		await db.transitTypes.where({ projectId }).delete();

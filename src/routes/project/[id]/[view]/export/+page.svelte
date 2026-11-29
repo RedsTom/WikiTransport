@@ -11,9 +11,12 @@
 	import { AnchorPointService } from '$lib/services/AnchorPointService';
 	import { ViewService } from '$lib/services/ViewService';
 	import { ViewStationService } from '$lib/services/ViewStationService';
-	import { editorState } from '$lib/store/editor.svelte';
+	import { TunnelOrderService } from '$lib/services/TunnelOrderService';
+	import { CornerRadiusService } from '$lib/services/CornerRadiusService';
 	import { CircularProgress, IconButton, Button } from '$lib/components/ui';
 	import { generateExportSvg, buildExportSvgForPreview } from '$lib/utils/svg-export';
+	import { stationPos } from '$lib/utils/svg-export';
+	import { computeSegmentUniverse } from '$lib/utils/schematic';
 	import type { ExportData, ExportOptions } from '$lib/utils/svg-export';
 	import type { View } from '$lib/types';
 
@@ -212,6 +215,34 @@
 				}
 			}
 
+			const tunnelScopeViewId = isGlobal ? undefined : (activeView?.id ?? undefined);
+			const positionOf = (id: number) => {
+				const s = stations.find((st) => st.id === id);
+				return s ? stationPos(s, viewStations, isGlobal) : null;
+			};
+			const universe = computeSegmentUniverse(lines, routePoints, anchorPoints, positionOf);
+			const liveLineIds = new Set(lines.map((l) => l.id).filter((id): id is number => id != null));
+			const tunnelOrder: Record<string, number[]> = {};
+			const cornerRadii: Record<string, number> = {};
+			if (isGlobal || activeView) {
+				const orderRows =
+					tunnelScopeViewId != null
+						? await TunnelOrderService.getForView(project.id!, tunnelScopeViewId)
+						: await TunnelOrderService.getGlobal(project.id!);
+				for (const e of orderRows) {
+					if (!universe.tunnelKeys.has(e.tunnelKey)) continue;
+					tunnelOrder[e.tunnelKey] = e.lineIds.filter((id) => liveLineIds.has(id));
+				}
+				const radiusRows =
+					tunnelScopeViewId != null
+						? await CornerRadiusService.getForView(project.id!, tunnelScopeViewId)
+						: await CornerRadiusService.getGlobal(project.id!);
+				for (const e of radiusRows) {
+					if (!universe.cornerKeys.has(e.cornerKey)) continue;
+					cornerRadii[e.cornerKey] = e.radius;
+				}
+			}
+
 			exportData = {
 				project,
 				lines,
@@ -222,8 +253,8 @@
 				viewStations,
 				hiddenLineIds,
 				hiddenStationIds,
-				tunnelOrder: editorState.tunnelOrder,
-				cornerRadii: editorState.cornerRadii
+				tunnelOrder,
+				cornerRadii
 			};
 
 			isLoading = false;
