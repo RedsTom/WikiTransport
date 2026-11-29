@@ -2,7 +2,7 @@
 id: stations
 title: Travailler avec les stations
 order: 2
-updated: 2026-05-17
+updated: 2026-11-29
 ---
 
 ## Ajouter une station
@@ -54,6 +54,14 @@ Pour configurer :
    - **Empilé avec le texte** — badges empilés avec le nom
 4. Ajustez la **Position des correspondances** parmi 8 directions
 5. Activez/désactivez les lignes individuellement
+
+## Connexions de correspondance (Grouper des stations)
+
+Pour afficher une correspondance entre deux stations proches ou plus (dessinée sous forme d'une fine ligne blanche reliant les points) :
+
+1. Sélectionnez deux stations ou plus avec **Ctrl+clic**, **Maj+clic** ou **Maj+glisser**
+2. Faites un clic droit sur l'une des stations sélectionnées et choisissez <guide-btn icon="link">Grouper comme correspondance</guide-btn>
+3. Pour retirer une station du groupe, faites un clic droit et choisissez <guide-btn icon="link_off">Retirer du groupe de correspondance</guide-btn>, ou cliquez sur l'icône de séparation dans le panneau droit sous **Groupe de correspondance**
 
 ## Supprimer une station
 

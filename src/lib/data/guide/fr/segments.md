@@ -21,6 +21,16 @@ Quand des lignes partagent un segment, vous pouvez contrôler quelle ligne appar
 
 La ligne en haut de la liste est dessinée à l'extérieur (la plus éloignée du centre), et celle en bas à l'intérieur.
 
+## Espacement des lignes sur un segment partagé
+
+Vous pouvez personnaliser l'écart entre les lignes sur chaque segment partagé :
+
+1. Sélectionnez un segment partagé (avec le panneau **Segments** ouvert)
+2. Dans le panneau droit, utilisez le curseur **Espacement des lignes** pour augmenter ou réduire la distance entre les lignes parallèles
+3. Cliquez sur <guide-btn icon="undo">Réinitialiser</guide-btn> à côté du curseur pour revenir à l'espacement par défaut
+
+Lorsqu'une station se trouve sur un segment partagé ou près d'un coin arrondi où les lignes s'écartent, le point de la station s'élargit automatiquement en forme de pilule pour recouvrir toutes les lignes desservies.
+
 ## Segments simples
 
 Un segment utilisé par une seule ligne apparaît sous **Segments simples** dans le panneau Segments. Cliquez dessus pour voir ses extrémités et accéder à cet endroit sur le canevas.

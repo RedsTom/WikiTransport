@@ -2,7 +2,7 @@
 id: stations
 title: Working with Stations
 order: 2
-updated: 2026-05-17
+updated: 2026-11-29
 ---
 
 ## Adding a Station
@@ -54,6 +54,14 @@ To set this up:
    - **Stack with text** — badges stacked with the station name
 4. Adjust **Interchange position** to place badges in one of 8 directions
 5. Toggle individual lines on/off in the serving lines list
+
+## Interchange Connections (Grouping Stations)
+
+To show a transfer connection between two or more nearby stations (drawn as a thin white connector line between them):
+
+1. Select two or more stations using **Ctrl+click**, **Shift+click**, or **Shift+drag**
+2. Right-click one of the selected stations and choose <guide-btn icon="link">Group as interchange</guide-btn>
+3. To remove a station from its group, right-click it and choose <guide-btn icon="link_off">Remove from interchange group</guide-btn>, or click the unlink icon in the station's right panel under **Interchange group**
 
 ## Deleting a Station
 

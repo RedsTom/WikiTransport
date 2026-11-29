@@ -21,6 +21,16 @@ When lines share a segment, you can control which line appears on top:
 
 The top line in the list is drawn on the outside (furthest from the center), and the bottom line is drawn on the inside.
 
+## Line Spacing in a Shared Segment
+
+You can customize the gap between lines on any shared segment:
+
+1. Select a shared segment (with the **Segments** panel open)
+2. In the right panel, use the **Line spacing** slider to increase or decrease the distance between parallel lines
+3. Click <guide-btn icon="undo">Reset</guide-btn> next to the slider to restore the default spacing
+
+When a station sits on a shared segment or near a rounded corner where lines fan out, the station marker automatically widens into a pill shape to cover all serving lines.
+
 ## Single Segments
 
 A segment used by only one line appears under **Single segments** in the Segments panel. Click it to see its endpoints and jump to that spot on the canvas.
