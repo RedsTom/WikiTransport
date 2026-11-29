@@ -5,7 +5,8 @@
 	import ExportBadges from './ExportBadges.svelte';
 	import ExportLegend from './ExportLegend.svelte';
 
-	import type { Point } from '$lib/utils/schematic';
+	import type { PathVertex, Point } from '$lib/utils/schematic';
+	import type { Tunnel } from '$lib/utils/schematic';
 
 	let {
 		data,
@@ -27,10 +28,9 @@
 		} | null;
 		preview: boolean;
 		renderingData: {
-			basePaths: Map<number, Point[]>;
+			basePaths: Map<number, PathVertex[]>;
+			tunnels: Map<string, Tunnel>;
 			tunnelOffsets: Map<string, Map<number, Point>>;
-			stationPoints: Set<string>;
-			multiLineTunnels: Set<string>;
 		};
 	} = $props();
 

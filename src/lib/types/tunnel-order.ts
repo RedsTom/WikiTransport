@@ -4,4 +4,5 @@ export interface TunnelOrderEntry {
 	viewId?: number;
 	tunnelKey: string;
 	lineIds: number[];
+	updatedAt?: number;
 }

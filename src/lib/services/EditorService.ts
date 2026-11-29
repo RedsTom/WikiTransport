@@ -40,6 +40,7 @@ export class EditorService {
 		}
 		await state.loadAnchorPoints(viewId ?? undefined);
 		await state.loadTunnelOrders();
+		await state.loadCornerRadii();
 	}
 
 	/**
@@ -78,7 +79,7 @@ export class EditorService {
 
 		const globalCorners = await CornerRadiusService.getGlobal(projectId);
 		for (const entry of globalCorners) {
-			await CornerRadiusService.set(projectId, entry.x, entry.y, entry.radius, viewId);
+			await CornerRadiusService.set(projectId, entry.cornerKey, entry.radius, viewId);
 		}
 
 		await state.loadViews();
@@ -92,6 +93,8 @@ export class EditorService {
 	static async deleteView(state: EditorState, viewId: number): Promise<void> {
 		await AnchorPointService.deleteForView(viewId);
 		await ViewService.delete(viewId);
+		await TunnelOrderService.removeForView(viewId);
+		await CornerRadiusService.removeForView(viewId);
 		if (state.activeViewId === viewId) {
 			state.activeViewId = null;
 			state.viewStations = [];
@@ -248,6 +251,8 @@ export class EditorService {
 	static deselectAll(state: EditorState) {
 		state.selectedLineId = null;
 		state.clearSelection();
+		state.clearSegmentSelection();
+		state.setHovered(null);
 		state.selectedTransitTypeId = null;
 	}
 }

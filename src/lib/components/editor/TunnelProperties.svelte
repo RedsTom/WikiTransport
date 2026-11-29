@@ -67,13 +67,11 @@
 
 <div class="flex flex-col gap-4">
 	{#if tunnel}
-		{@const keys = tunnelKey.split(';')}
-		{@const p1 = keys[0].split(',').map(Number)}
-		{@const p2 = keys[1].split(',').map(Number)}
-
 		<div class="rounded-md bg-surface-variant/60 p-3">
 			<p class="text-xs text-on-surface-variant">{m.position()}</p>
-			<p class="text-sm">({p1[0]}, {p1[1]}) → ({p2[0]}, {p2[1]})</p>
+			<p class="text-sm">
+				({tunnel.u.x}, {tunnel.u.y}) → ({tunnel.v.x}, {tunnel.v.y})
+			</p>
 		</div>
 
 		<h4

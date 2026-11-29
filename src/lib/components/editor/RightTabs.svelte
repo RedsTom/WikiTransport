@@ -3,12 +3,13 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { Tooltip, IconButton } from '$lib/components/ui';
 
-	function toggle(tab: 'general' | 'type' | 'line' | 'station' | 'tunnel') {
+	function toggle(tab: 'general' | 'type' | 'line' | 'station' | 'tunnel' | 'corner') {
 		if (tab === 'type' && !editorState.selectedTransitTypeId) return;
 		if (tab === 'line' && !editorState.selectedLineId) return;
 		if (tab === 'station' && !editorState.selectedStationId && !editorState.selectedAnchorId)
 			return;
-		if (tab === 'tunnel' && !editorState.selectedTunnelKey) return;
+		if (tab === 'tunnel' && !editorState.selectedTunnel) return;
+		if (tab === 'corner' && !editorState.selectedCorner) return;
 		editorState.rightTab = editorState.rightTab === tab ? null : tab;
 	}
 
@@ -16,6 +17,7 @@
 	let hasLine = $derived(!!editorState.selectedLineId);
 	let hasStation = $derived(!!editorState.selectedStationId || !!editorState.selectedAnchorId);
 	let hasTunnel = $derived(!!editorState.selectedTunnel);
+	let hasCorner = $derived(!!editorState.selectedCorner);
 </script>
 
 <aside
@@ -73,6 +75,17 @@
 				: ''}
 		>
 			<span class="material-symbols-outlined">linear_scale</span>
+		</IconButton>
+	</Tooltip>
+	<Tooltip text={m.corners()}>
+		<IconButton
+			disabled={!hasCorner}
+			onclick={() => toggle('corner')}
+			class={editorState.rightTab === 'corner'
+				? '!bg-secondary-container !text-on-secondary-container'
+				: ''}
+		>
+			<span class="material-symbols-outlined">trip_origin</span>
 		</IconButton>
 	</Tooltip>
 </aside>

@@ -46,7 +46,9 @@ export class ProjectService {
 				db.routePoints,
 				db.anchorPoints,
 				db.views,
-				db.viewStations
+				db.viewStations,
+				db.tunnelOrders,
+				db.cornerRadii
 			],
 			async () => {
 				const lineKeys = await db.lines.where({ projectId: id }).primaryKeys();
@@ -55,6 +57,8 @@ export class ProjectService {
 				await db.routePoints.where('lineId').anyOf(lineKeys).delete();
 				await db.anchorPoints.where('lineId').anyOf(lineKeys).delete();
 				await db.viewStations.where('viewId').anyOf(viewKeys).delete();
+				await db.tunnelOrders.where({ projectId: id }).delete();
+				await db.cornerRadii.where({ projectId: id }).delete();
 				await db.lines.where({ projectId: id }).delete();
 				await db.transitTypes.where({ projectId: id }).delete();
 				await db.stations.where({ projectId: id }).delete();

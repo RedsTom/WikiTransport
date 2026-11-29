@@ -2,6 +2,8 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
+	import { isCornerVertex, tunnelKeyOf } from '$lib/utils/schematic';
+	import type { PathVertex } from '$lib/types';
 
 	let search = $state('');
 	let collapsed = new SvelteSet<number>();
@@ -13,13 +15,13 @@
 		initialCollapsedSet = true;
 	});
 
-	function selectSegment(key: string) {
-		editorState.selectedTunnelKey = key;
+	function selectTunnel(key: string) {
+		editorState.selectSegment({ kind: 'tunnel', key });
 		editorState.rightTab = 'tunnel';
 	}
 
 	function selectCorner(key: string) {
-		editorState.selectedCornerKey = key;
+		editorState.selectSegment({ kind: 'corner', key });
 		editorState.rightTab = 'corner';
 	}
 
@@ -31,14 +33,9 @@
 		}
 	}
 
-	function stationNameAt(x: number, y: number): string | null {
-		for (const st of editorState.stations) {
-			const pos = editorState.stationPosition(st);
-			if (Math.round(pos.x) === Math.round(x) && Math.round(pos.y) === Math.round(y)) {
-				return st.name;
-			}
-		}
-		return null;
+	function stationNameFor(v: PathVertex): string | null {
+		if (v.stationId == null) return null;
+		return editorState.stationMap.get(v.stationId)?.name ?? null;
 	}
 
 	type ListItem =
@@ -62,7 +59,8 @@
 
 	let groups = $derived.by<LineGroup[]>(() => {
 		const q = search.toLowerCase();
-		const { basePaths, stationPoints } = editorState.tunnelData;
+		const { basePaths } = editorState.tunnelData;
+		const tunnelInfoMap = editorState.tunnelInfoMap;
 
 		const lineHasMatch = (lineId: number): boolean => {
 			if (!q) return true;
@@ -79,47 +77,31 @@
 			const items: ListItem[] = [];
 			const seenCorners = new SvelteSet<string>();
 
-			for (let i = 0; i < path.length; i++) {
-				if (i < path.length - 1) {
-					const u = path[i];
-					const v = path[i + 1];
-					const segKey = `${u.x},${u.y};${v.x},${v.y}`;
-					const tunnel = editorState.tunnelData.tunnels.get(segKey);
-					items.push({
-						kind: 'segment',
-						key: segKey,
-						x1: u.x,
-						y1: u.y,
-						x2: v.x,
-						y2: v.y,
-						name1: stationNameAt(u.x, u.y),
-						name2: stationNameAt(v.x, v.y),
-						lineIds: tunnel ? Array.from(tunnel.lines) : [line.id!]
-					});
-				}
+			for (let i = 0; i < path.length - 1; i++) {
+				const u = path[i];
+				const v = path[i + 1];
+				if (u.token === v.token) continue;
+				const key = tunnelKeyOf(u, v);
+				const tunnel = tunnelInfoMap.get(key);
+				items.push({
+					kind: 'segment',
+					key,
+					x1: u.x,
+					y1: u.y,
+					x2: v.x,
+					y2: v.y,
+					name1: stationNameFor(u),
+					name2: stationNameFor(v),
+					lineIds: tunnel ? tunnel.lineIds : [line.id!]
+				});
+			}
 
-				if (i > 0 && i < path.length - 1) {
-					const p = path[i];
-					const ck = `${p.x},${p.y}`;
-					if (seenCorners.has(ck)) continue;
-					const spKey = `${Math.round(p.x)},${Math.round(p.y)}`;
-					if (stationPoints.has(spKey)) {
-						const dx1 = p.x - path[i - 1].x;
-						const dy1 = p.y - path[i - 1].y;
-						const dx2 = path[i + 1].x - p.x;
-						const dy2 = path[i + 1].y - p.y;
-						const sameDir =
-							(dy1 === 0 && dy2 === 0 && Math.sign(dx1) === Math.sign(dx2)) ||
-							(dx1 === 0 && dx2 === 0 && Math.sign(dy1) === Math.sign(dy2)) ||
-							(Math.abs(dx1) === Math.abs(dy1) &&
-								Math.abs(dx2) === Math.abs(dy2) &&
-								Math.sign(dx1) === Math.sign(dx2) &&
-								Math.sign(dy1) === Math.sign(dy2));
-						if (sameDir) continue;
-					}
-					seenCorners.add(ck);
-					items.push({ kind: 'corner', key: ck, x: p.x, y: p.y });
-				}
+			for (let i = 1; i < path.length - 1; i++) {
+				const v = path[i];
+				if (!isCornerVertex(path[i - 1], v, path[i + 1])) continue;
+				if (seenCorners.has(v.token)) continue;
+				seenCorners.add(v.token);
+				items.push({ kind: 'corner', key: v.token, x: v.x, y: v.y });
 			}
 
 			return { lineId: line.id!, items };
@@ -171,16 +153,16 @@
 					</span>
 				</button>
 				{#if !collapsed.has(group.lineId)}
-					{#each group.items as item (group.lineId + '-' + item.key)}
+					{#each group.items as item (group.lineId + '-' + item.kind + '-' + item.key)}
 						{#if item.kind === 'segment'}
 							<button
 								class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-variant/60 {editorState.selectedTunnelKey ===
 								item.key
 									? 'bg-secondary-container text-on-secondary-container'
 									: ''}"
-								onclick={() => selectSegment(item.key)}
-								onmouseenter={() => (editorState.hoveredTunnelKey = item.key)}
-								onmouseleave={() => (editorState.hoveredTunnelKey = null)}
+								onclick={() => selectTunnel(item.key)}
+								onmouseenter={() => editorState.setHovered({ kind: 'tunnel', key: item.key })}
+								onmouseleave={() => editorState.setHovered(null)}
 							>
 								<span class="material-symbols-outlined text-sm text-on-surface-variant/60"
 									>linear_scale</span
@@ -190,7 +172,7 @@
 										`(${item.x2},${item.y2})`}
 								</span>
 								<div class="ml-auto flex items-center gap-0.5">
-									{#each item.lineIds.filter((lid) => lid !== group.lineId) as lid}
+									{#each item.lineIds.filter((lid) => lid !== group.lineId) as lid (lid)}
 										{@const otherLine = editorState.lineMap.get(lid)}
 										{#if otherLine}
 											<span
@@ -210,8 +192,8 @@
 									? 'bg-secondary-container text-on-secondary-container'
 									: ''}"
 								onclick={() => selectCorner(item.key)}
-								onmouseenter={() => (editorState.hoveredCornerKey = item.key)}
-								onmouseleave={() => (editorState.hoveredCornerKey = null)}
+								onmouseenter={() => editorState.setHovered({ kind: 'corner', key: item.key })}
+								onmouseleave={() => editorState.setHovered(null)}
 							>
 								<span class="material-symbols-outlined text-sm text-on-surface-variant/60"
 									>trip_origin</span

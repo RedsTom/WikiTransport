@@ -140,19 +140,18 @@ export function getTransitType(line: Line, data: ExportData): TransitType | unde
 }
 
 import { buildTunnels, computeLineOffsets } from '$lib/utils/schematic';
-import type { Point } from '$lib/utils/schematic';
+import type { PathVertex, Point } from '$lib/utils/schematic';
 
 export function buildRenderingData(
 	data: ExportData,
 	isGlobal: boolean
 ): {
-	basePaths: Map<number, Point[]>;
+	basePaths: Map<number, PathVertex[]>;
+	tunnels: ReturnType<typeof buildTunnels>['tunnels'];
 	tunnelOffsets: Map<string, Map<number, Point>>;
-	stationPoints: Set<string>;
-	multiLineTunnels: Set<string>;
 } {
 	const hiddenLineIds = new Set(data.hiddenLineIds);
-	const { basePaths, tunnels, stationPoints } = buildTunnels(
+	const { basePaths, tunnels } = buildTunnels(
 		data.lines,
 		data.routePoints,
 		data.anchorPoints,
@@ -164,16 +163,6 @@ export function buildRenderingData(
 	);
 	const lineMap = new Map<number, { id?: number; transitTypeId?: number }>();
 	for (const l of data.lines) if (l.id != null) lineMap.set(l.id, l);
-	const tunnelOffsets = computeLineOffsets(
-		tunnels,
-		lineMap,
-		basePaths,
-		stationPoints,
-		data.tunnelOrder
-	);
-	const multiLineTunnels = new Set<string>();
-	for (const [tunnelKey, tunnel] of tunnels) {
-		if (tunnel.lines.size > 1) multiLineTunnels.add(tunnelKey);
-	}
-	return { basePaths, tunnelOffsets, stationPoints, multiLineTunnels };
+	const tunnelOffsets = computeLineOffsets(tunnels, lineMap, basePaths, data.tunnelOrder);
+	return { basePaths, tunnels, tunnelOffsets };
 }

@@ -14,7 +14,7 @@
 	} from '$lib/components/ui';
 	import type { ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
 	import { onMount } from 'svelte';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap } from 'svelte/reactivity';
 	import {
 		screenToSvg,
 		screenToSvgRaw,
@@ -556,7 +556,7 @@
 
 	let renderingData = $derived.by(() => {
 		void editorState.tunnelOrderVersion;
-		const { basePaths, tunnels, stationPoints } = buildTunnels(
+		const { basePaths, tunnels } = buildTunnels(
 			editorState.lines,
 			editorState.routePoints,
 			editorState.anchorPoints,
@@ -570,14 +570,9 @@
 			tunnels,
 			editorState.lineMap,
 			basePaths,
-			stationPoints,
 			editorState.tunnelOrder
 		);
-		const multiLineTunnels = new SvelteSet<string>();
-		for (const [tunnelKey, tunnel] of tunnels) {
-			if (tunnel.lines.size > 1) multiLineTunnels.add(tunnelKey);
-		}
-		return { basePaths, tunnels, tunnelOffsets, stationPoints, multiLineTunnels };
+		return { basePaths, tunnels, tunnelOffsets };
 	});
 </script>
 
@@ -624,52 +619,48 @@
 		<SchematicLines {renderingData} />
 		{#if editorState.hoveredTunnelKey}
 			{@const tunnel = renderingData.tunnels.get(editorState.hoveredTunnelKey)}
-			{@const x1 = tunnel
-				? tunnel.u.x
-				: Number(editorState.hoveredTunnelKey.split(';')[0].split(',')[0])}
-			{@const y1 = tunnel
-				? tunnel.u.y
-				: Number(editorState.hoveredTunnelKey.split(';')[0].split(',')[1])}
-			{@const x2 = tunnel
-				? tunnel.v.x
-				: Number(editorState.hoveredTunnelKey.split(';')[1].split(',')[0])}
-			{@const y2 = tunnel
-				? tunnel.v.y
-				: Number(editorState.hoveredTunnelKey.split(';')[1].split(',')[1])}
-			{@const dx = x2 - x1}
-			{@const dy = y2 - y1}
-			{@const len = Math.sqrt(dx * dx + dy * dy)}
-			{@const nx = len > 0 ? (-dy / len) * 18 : 0}
-			{@const ny = len > 0 ? (dx / len) * 18 : 0}
-			<path
-				d="M {x1 + nx} {y1 + ny} L {x2 + nx} {y2 + ny} M {x1 - nx} {y1 - ny} L {x2 - nx} {y2 - ny}"
-				fill="none"
-				stroke="rgba(100, 200, 255, 0.35)"
-				stroke-width="24"
-				stroke-linecap="round"
-				pointer-events="none"
-			/>
-			<path
-				d="M {x1} {y1} L {x2} {y2}"
-				fill="none"
-				stroke="rgba(100, 200, 255, 0.9)"
-				stroke-width="5"
-				stroke-linecap="round"
-				pointer-events="none"
-			/>
+			{#if tunnel}
+				{@const x1 = tunnel.u.x}
+				{@const y1 = tunnel.u.y}
+				{@const x2 = tunnel.v.x}
+				{@const y2 = tunnel.v.y}
+				{@const dx = x2 - x1}
+				{@const dy = y2 - y1}
+				{@const len = Math.sqrt(dx * dx + dy * dy)}
+				{@const nx = len > 0 ? (-dy / len) * 18 : 0}
+				{@const ny = len > 0 ? (dx / len) * 18 : 0}
+				<path
+					d="M {x1 + nx} {y1 + ny} L {x2 + nx} {y2 + ny} M {x1 - nx} {y1 - ny} L {x2 - nx} {y2 - ny}"
+					fill="none"
+					stroke="rgba(100, 200, 255, 0.35)"
+					stroke-width="24"
+					stroke-linecap="round"
+					pointer-events="none"
+				/>
+				<path
+					d="M {x1} {y1} L {x2} {y2}"
+					fill="none"
+					stroke="rgba(100, 200, 255, 0.9)"
+					stroke-width="5"
+					stroke-linecap="round"
+					pointer-events="none"
+				/>
+			{/if}
 		{/if}
 		{#if editorState.hoveredCornerKey}
-			{@const [cx, cy] = editorState.hoveredCornerKey.split(',').map(Number)}
-			<circle
-				{cx}
-				{cy}
-				r="14"
-				fill="rgba(100, 200, 255, 0.15)"
-				stroke="rgba(100, 200, 255, 0.6)"
-				stroke-width="3"
-				pointer-events="none"
-			/>
-			<circle {cx} {cy} r="4" fill="rgba(100, 200, 255, 0.9)" pointer-events="none" />
+			{@const corner = editorState.cornerPointMap.get(editorState.hoveredCornerKey)}
+			{#if corner}
+				<circle
+					cx={corner.x}
+					cy={corner.y}
+					r="14"
+					fill="rgba(100, 200, 255, 0.15)"
+					stroke="rgba(100, 200, 255, 0.6)"
+					stroke-width="3"
+					pointer-events="none"
+				/>
+				<circle cx={corner.x} cy={corner.y} r="4" fill="rgba(100, 200, 255, 0.9)" pointer-events="none" />
+			{/if}
 		{/if}
 		{#if isRubberBanding}
 			<SchematicSelectionRect

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ExportData } from '$lib/utils/svg-export';
 	import { getOffsetPath, createPathFromPoints, scaleDashPattern } from '$lib/utils/schematic';
-	import type { Point } from '$lib/utils/schematic';
+	import type { PathVertex, Point } from '$lib/utils/schematic';
 	import { LINE_WIDTH } from '$lib/constants/schematic';
 
 	let {
@@ -10,9 +10,8 @@
 	}: {
 		data: ExportData;
 		renderingData: {
-			basePaths: Map<number, Point[]>;
+			basePaths: Map<number, PathVertex[]>;
 			tunnelOffsets: Map<string, Map<number, Point>>;
-			stationPoints: Set<string>;
 		};
 	} = $props();
 </script>
@@ -26,8 +25,6 @@
 			basePath,
 			line.id!,
 			renderingData.tunnelOffsets,
-			renderingData.stationPoints,
-			undefined,
 			data.cornerRadii
 		)}
 		{#if offsetPath.length > 1}

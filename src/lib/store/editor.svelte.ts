@@ -8,11 +8,15 @@ import type {
 	View,
 	ViewStation,
 	InterchangeBadgeMode,
-	InterchangeBadgeDirection
+	InterchangeBadgeDirection,
+	CornerPointInfo,
+	SegmentRef,
+	TunnelInfo
 } from '../types';
 import { SvelteSet } from 'svelte/reactivity';
 import { LineService } from '../services/LineService';
 import { buildTunnels } from '$lib/utils/schematic';
+import { isCornerVertex } from '$lib/utils/tunnel-identity';
 import { StationService } from '../services/StationService';
 import { TransitTypeService } from '../services/TransitTypeService';
 import { AnchorPointService } from '../services/AnchorPointService';
@@ -45,11 +49,38 @@ export class EditorState {
 	selectedStationIds = $state<number[]>([]);
 	selectedAnchorId = $state<number | null>(null);
 	selectedAnchorIds = $state<number[]>([]);
-	selectedTunnelKey = $state<string | null>(null);
-	selectedCornerKey = $state<string | null>(null);
+	selectedSegment = $state<SegmentRef | null>(null);
+	hovered = $state<SegmentRef | null>(null);
 	hoveredAnchorId = $state<number | null>(null);
-	hoveredTunnelKey = $state<string | null>(null);
-	hoveredCornerKey = $state<string | null>(null);
+
+	get selectedTunnelKey(): string | null {
+		return this.selectedSegment?.kind === 'tunnel' ? this.selectedSegment.key : null;
+	}
+
+	get selectedCornerKey(): string | null {
+		return this.selectedSegment?.kind === 'corner' ? this.selectedSegment.key : null;
+	}
+
+	get hoveredTunnelKey(): string | null {
+		return this.hovered?.kind === 'tunnel' ? this.hovered.key : null;
+	}
+
+	get hoveredCornerKey(): string | null {
+		return this.hovered?.kind === 'corner' ? this.hovered.key : null;
+	}
+
+	selectSegment(ref: SegmentRef | null) {
+		this.clearSelection();
+		this.selectedSegment = ref;
+	}
+
+	setHovered(ref: SegmentRef | null) {
+		this.hovered = ref;
+	}
+
+	clearSegmentSelection() {
+		this.selectedSegment = null;
+	}
 
 	placementMode = $state<'station' | 'anchor' | null>(null);
 	pendingLineInsert = $state<{ refStationId: number; before: boolean } | null>(null);
@@ -135,15 +166,21 @@ export class EditorState {
 		);
 	});
 
-	tunnelInfo = $derived.by<{ key: string; lineIds: number[] }[]>(() => {
-		return Array.from(this.tunnelData.tunnels.entries()).map(([key, tunnel]) => ({
-			key,
-			lineIds: Array.from(tunnel.lines)
+	tunnelInfo = $derived.by<TunnelInfo[]>(() => {
+		return Array.from(this.tunnelData.tunnels.values()).map((tunnel) => ({
+			key: tunnel.key,
+			lineIds: Array.from(tunnel.lines),
+			u: tunnel.u,
+			v: tunnel.v
 		}));
 	});
 
-	get selectedTunnel(): { key: string; lineIds: number[] } | null {
-		return this.tunnelInfo.find((t) => t.key === this.selectedTunnelKey) ?? null;
+	tunnelInfoMap = $derived(new Map(this.tunnelInfo.map((t) => [t.key, t])));
+
+	get selectedTunnel(): TunnelInfo | null {
+		const key = this.selectedTunnelKey;
+		if (!key) return null;
+		return this.tunnelInfoMap.get(key) ?? null;
 	}
 
 	tunnelOrderVersion = $state(0);
@@ -159,67 +196,94 @@ export class EditorState {
 		return this.cornerRadiiCache;
 	}
 
-	cornerPoints = $derived.by<
-		{ key: string; x: number; y: number; lineId: number; stationId: number | null }[]
-	>(() => {
-		const { basePaths, stationPoints } = this.tunnelData;
-		const points: {
-			key: string;
-			x: number;
-			y: number;
-			lineId: number;
-			stationId: number | null;
-		}[] = [];
+	cornerPoints = $derived.by<CornerPointInfo[]>(() => {
+		const { basePaths } = this.tunnelData;
+		const points: CornerPointInfo[] = [];
 		const seen = new SvelteSet<string>();
 		for (const [lineId, path] of basePaths) {
 			for (let i = 1; i < path.length - 1; i++) {
-				const p = path[i];
-				const key = `${p.x},${p.y}`;
-				if (seen.has(key)) continue;
-				const spKey = `${Math.round(p.x)},${Math.round(p.y)}`;
-				if (stationPoints.has(spKey)) {
-					const dx1 = p.x - path[i - 1].x;
-					const dy1 = p.y - path[i - 1].y;
-					const dx2 = path[i + 1].x - p.x;
-					const dy2 = path[i + 1].y - p.y;
-					const sameDir =
-						(dy1 === 0 && dy2 === 0 && Math.sign(dx1) === Math.sign(dx2)) ||
-						(dx1 === 0 && dx2 === 0 && Math.sign(dy1) === Math.sign(dy2)) ||
-						(Math.abs(dx1) === Math.abs(dy1) &&
-							Math.abs(dx2) === Math.abs(dy2) &&
-							Math.sign(dx1) === Math.sign(dx2) &&
-							Math.sign(dy1) === Math.sign(dy2));
-					if (sameDir) continue;
-				}
-				seen.add(key);
-				points.push({ key, x: p.x, y: p.y, lineId, stationId: null });
+				const v = path[i];
+				if (!isCornerVertex(path[i - 1], v, path[i + 1])) continue;
+				if (seen.has(v.token)) continue;
+				seen.add(v.token);
+				points.push({
+					key: v.token,
+					x: v.x,
+					y: v.y,
+					kind: v.kind,
+					stationId: v.stationId ?? null,
+					lineId
+				});
 			}
 		}
 		points.sort((a, b) => a.key.localeCompare(b.key));
 		return points;
 	});
 
-	get selectedCorner(): {
-		key: string;
-		x: number;
-		y: number;
-		lineId: number;
-		stationId: number | null;
-	} | null {
-		return this.cornerPoints.find((c) => c.key === this.selectedCornerKey) ?? null;
+	cornerPointMap = $derived(new Map(this.cornerPoints.map((c) => [c.key, c])));
+
+	get selectedCorner(): CornerPointInfo | null {
+		const key = this.selectedCornerKey;
+		if (!key) return null;
+		return this.cornerPointMap.get(key) ?? null;
+	}
+
+	private segmentUniverse(): { tunnelKeys: Set<string>; cornerKeys: Set<string> } | null {
+		if (!this.project) return null;
+		try {
+			const { tunnels, basePaths } = buildTunnels(
+				this.lines,
+				this.routePoints,
+				this.anchorPoints,
+				(id) => {
+					const s = this.stationMap.get(id);
+					return s ? this.stationPosition(s) : null;
+				},
+				new SvelteSet<number>()
+			);
+			const cornerKeys = new Set<string>();
+			for (const path of basePaths.values()) {
+				for (let i = 1; i < path.length - 1; i++) {
+					if (isCornerVertex(path[i - 1], path[i], path[i + 1])) cornerKeys.add(path[i].token);
+				}
+			}
+			return { tunnelKeys: new Set(tunnels.keys()), cornerKeys };
+		} catch {
+			return null;
+		}
 	}
 
 	async loadTunnelOrders() {
 		if (!this.project?.id) return;
 		const projectId = this.project.id;
-		const entries = this.isGlobalView
-			? await TunnelOrderService.getGlobal(projectId)
-			: this.activeViewId != null
-				? await TunnelOrderService.getForView(projectId, this.activeViewId)
-				: [];
-		const orderMap: Record<string, number[]> = {};
+		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
+		if (!this.isGlobalView && viewId == null) {
+			this.tunnelOrderCache = {};
+			return;
+		}
+		let entries =
+			viewId != null
+				? await TunnelOrderService.getForView(projectId, viewId)
+				: await TunnelOrderService.getGlobal(projectId);
+
+		const universe = this.segmentUniverse();
+		if (universe) {
+			const orphanIds = entries
+				.filter((e) => !universe.tunnelKeys.has(e.tunnelKey))
+				.map((e) => e.id)
+				.filter((id): id is number => id != null);
+			if (orphanIds.length > 0) await TunnelOrderService.deleteByIds(orphanIds);
+			entries = entries.filter((e) => universe.tunnelKeys.has(e.tunnelKey));
+		}
+
+		const best = new Map<string, (typeof entries)[number]>();
 		for (const e of entries) {
-			orderMap[e.tunnelKey] = e.lineIds;
+			const prev = best.get(e.tunnelKey);
+			if (!prev || (e.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) best.set(e.tunnelKey, e);
+		}
+		const orderMap: Record<string, number[]> = {};
+		for (const [key, e] of best) {
+			orderMap[key] = e.lineIds.filter((id) => this.lineMap.has(id));
 		}
 		this.tunnelOrderCache = orderMap;
 	}
@@ -236,14 +300,34 @@ export class EditorState {
 	async loadCornerRadii() {
 		if (!this.project?.id) return;
 		const projectId = this.project.id;
-		const entries = this.isGlobalView
-			? await CornerRadiusService.getGlobal(projectId)
-			: this.activeViewId != null
-				? await CornerRadiusService.getForView(projectId, this.activeViewId)
-				: [];
-		const map: Record<string, number> = {};
+		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
+		if (!this.isGlobalView && viewId == null) {
+			this.cornerRadiiCache = {};
+			return;
+		}
+		let entries =
+			viewId != null
+				? await CornerRadiusService.getForView(projectId, viewId)
+				: await CornerRadiusService.getGlobal(projectId);
+
+		const universe = this.segmentUniverse();
+		if (universe) {
+			const orphanIds = entries
+				.filter((e) => !universe.cornerKeys.has(e.cornerKey))
+				.map((e) => e.id)
+				.filter((id): id is number => id != null);
+			if (orphanIds.length > 0) await CornerRadiusService.deleteByIds(orphanIds);
+			entries = entries.filter((e) => universe.cornerKeys.has(e.cornerKey));
+		}
+
+		const best = new Map<string, (typeof entries)[number]>();
 		for (const e of entries) {
-			map[`${e.x},${e.y}`] = e.radius;
+			const prev = best.get(e.cornerKey);
+			if (!prev || (e.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) best.set(e.cornerKey, e);
+		}
+		const map: Record<string, number> = {};
+		for (const [key, e] of best) {
+			map[key] = e.radius;
 		}
 		this.cornerRadiiCache = map;
 	}
@@ -252,12 +336,11 @@ export class EditorState {
 		if (!this.project?.id) return;
 		const projectId = this.project.id;
 		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
-		const [x, y] = key.split(',').map(Number);
 		if (radius !== undefined) {
-			await CornerRadiusService.set(projectId, x, y, radius, viewId);
+			await CornerRadiusService.set(projectId, key, radius, viewId);
 			this.cornerRadiiCache = { ...this.cornerRadiiCache, [key]: radius };
 		} else {
-			await CornerRadiusService.remove(projectId, x, y, viewId);
+			await CornerRadiusService.remove(projectId, key, viewId);
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
 			const { [key]: _, ...rest } = this.cornerRadiiCache;
 			this.cornerRadiiCache = rest;
@@ -403,6 +486,7 @@ export class EditorState {
 		this.selectedStationId = null;
 		this.selectedAnchorIds = [];
 		this.selectedAnchorId = null;
+		this.selectedSegment = null;
 	}
 
 	get isMultiSelecting(): boolean {
@@ -462,10 +546,8 @@ export class EditorState {
 		this.selectedStationIds = [];
 		this.selectedAnchorId = null;
 		this.selectedAnchorIds = [];
-		this.selectedTunnelKey = null;
-		this.selectedCornerKey = null;
-		this.hoveredTunnelKey = null;
-		this.hoveredCornerKey = null;
+		this.selectedSegment = null;
+		this.hovered = null;
 		this.tunnelOrderVersion = 0;
 		this.tunnelOrderCache = {};
 		this.cornerRadiiCache = {};

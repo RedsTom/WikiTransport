@@ -78,13 +78,6 @@ export function routeOctilinear(p1: Point, p2: Point): Point[] {
 	return isP1Min ? points : points.reverse();
 }
 
-export function getTunnelKey(u: Point, v: Point): string {
-	const isUMin = u.x < v.x || (u.x === v.x && u.y < v.y);
-	const min = isUMin ? u : v;
-	const max = isUMin ? v : u;
-	return `${Math.round(min.x)},${Math.round(min.y)};${Math.round(max.x)},${Math.round(max.y)}`;
-}
-
 export function intersectLines(A: Point, B: Point, C: Point, D: Point): Point | null {
 	const a1 = B.y - A.y,
 		b1 = A.x - B.x,

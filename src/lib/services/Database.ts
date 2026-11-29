@@ -39,6 +39,15 @@ export class TransitDatabase extends Dexie {
 			tunnelOrders: '++id, projectId, [projectId+viewId]',
 			cornerRadii: '++id, projectId, [projectId+viewId]'
 		});
+
+		this.version(9)
+			.stores({
+				tunnelOrders: '++id, projectId, viewId, tunnelKey, [projectId+viewId]',
+				cornerRadii: '++id, projectId, viewId, cornerKey, [projectId+viewId]'
+			})
+			.upgrade((tx) =>
+				Promise.all([tx.table('tunnelOrders').clear(), tx.table('cornerRadii').clear()])
+			);
 	}
 }
 
