@@ -35,7 +35,7 @@ export function buildTunnels(
 
 	// Phase 1: build merged path for each line
 	for (const line of lines) {
-		if (!line.id || hiddenLineIds.has(line.id)) continue;
+		if (line.id == null || hiddenLineIds.has(line.id)) continue;
 
 		const rps = routePoints.filter((rp) => rp.lineId === line.id);
 		const aps = anchorPoints.filter((ap) => ap.lineId === line.id);

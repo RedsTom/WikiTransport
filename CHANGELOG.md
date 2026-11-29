@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.15.2-beta (2026-05-17)
+
+**EN:** Hotfix: Project Opening Crash
+
+- Fixed a crash when opening projects with empty transport lines
+- Added safety check in `buildTunnels` for lines without path points
+
+**FR:** Correctif : Crash à l'ouverture
+
+- Correction d'un crash à l'ouverture de projets contenant des lignes vides
+- Ajout d'une vérification de sécurité dans `buildTunnels` pour les lignes sans points de tracé
+
+## 0.15.1-beta (2026-05-17)
+
+**EN:** Stability and Cleanliness
+
+- Fixed duplicate function implementation in Overview tab
+- Resolved linting warnings in Button component
+- Improved reactivity in Tunnels tab with SvelteSet
+- Fixed reactive state wrapping errors in editor components
+- General code cleanup and health checks
+
+**FR:** Stabilité et Propreté
+
+- Correction d'une double implémentation de fonction dans l'onglet Aperçu
+- Résolution des avertissements du linter dans le composant Button
+- Amélioration de la réactivité dans l'onglet Tunnels avec SvelteSet
+- Correction d'erreurs d'encapsulation d'état réactif dans les composants de l'éditeur
+- Nettoyage général du code et vérifications de santé
+
 ## 0.15.0-beta (2026-05-17)
 
 **EN:** User Interface Refinement & New Guide

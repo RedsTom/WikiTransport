@@ -216,7 +216,7 @@
 			let best: { lineId: number; dist: number; order: number; cx: number; cy: number } | null =
 				null;
 			for (const line of editorState.lines) {
-				if (!line.id || hiddenLineIds.has(line.id)) continue;
+				if (line.id == null || hiddenLineIds.has(line.id)) continue;
 				const rps = editorState.routePointsByLine.get(line.id) ?? [];
 				if (rps.length < 2) continue;
 				for (let i = 0; i < rps.length - 1; i++) {

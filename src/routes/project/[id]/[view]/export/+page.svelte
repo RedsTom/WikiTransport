@@ -161,7 +161,7 @@
 
 			const routePoints: import('$lib/types').RoutePoint[] = [];
 			for (const line of lines) {
-				if (line.id) {
+				if (line.id != null) {
 					const pts = await StationService.getRoutePointsForLine(line.id);
 					routePoints.push(...pts);
 				}
@@ -176,7 +176,7 @@
 
 			if (isGlobal) {
 				for (const line of lines) {
-					if (line.id) {
+					if (line.id != null) {
 						const anchors = await AnchorPointService.getForLine(line.id, undefined);
 						anchorPoints.push(...anchors);
 					}
@@ -190,7 +190,7 @@
 					explicitHiddenStationIds = activeView.hiddenStationIds ?? [];
 					viewStations = await ViewStationService.getForView(activeView.id!);
 					for (const line of lines) {
-						if (line.id) {
+						if (line.id != null) {
 							const anchors = await AnchorPointService.getForLine(line.id, activeView.id!);
 							anchorPoints.push(...anchors);
 						}

@@ -19,7 +19,7 @@
 
 {#each data.lines as line (line.id)}
 	{@const hiddenLineIds = new Set(data.hiddenLineIds)}
-	{@const isHidden = !line.id || hiddenLineIds.has(line.id)}
+	{@const isHidden = line.id == null || hiddenLineIds.has(line.id)}
 	{#if !isHidden}
 		{@const basePath = renderingData.basePaths.get(line.id!) ?? []}
 		{@const { offsetPath, roundAt } = getOffsetPath(
