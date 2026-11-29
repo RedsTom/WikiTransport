@@ -15,6 +15,10 @@
 		initialCollapsedSet = true;
 	});
 
+	$effect(() => {
+		return () => editorState.setHovered(null);
+	});
+
 	function selectTunnel(key: string) {
 		editorState.selectSegment({ kind: 'tunnel', key });
 		editorState.rightTab = 'tunnel';

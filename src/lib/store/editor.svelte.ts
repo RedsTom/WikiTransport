@@ -15,7 +15,7 @@ import type {
 } from '../types';
 import { SvelteSet } from 'svelte/reactivity';
 import { LineService } from '../services/LineService';
-import { buildTunnels } from '$lib/utils/schematic';
+import { buildTunnels, computeLineOffsets } from '$lib/utils/schematic';
 import { isCornerVertex } from '$lib/utils/tunnel-identity';
 import { StationService } from '../services/StationService';
 import { TransitTypeService } from '../services/TransitTypeService';
@@ -183,8 +183,6 @@ export class EditorState {
 		return this.tunnelInfoMap.get(key) ?? null;
 	}
 
-	tunnelOrderVersion = $state(0);
-
 	tunnelOrderCache = $state<Record<string, number[]>>({});
 	cornerRadiiCache = $state<Record<string, number>>({});
 
@@ -195,6 +193,17 @@ export class EditorState {
 	get cornerRadii(): Record<string, number> {
 		return this.cornerRadiiCache;
 	}
+
+	renderingData = $derived.by(() => {
+		const { basePaths, tunnels } = this.tunnelData;
+		const tunnelOffsets = computeLineOffsets(
+			tunnels,
+			this.lineMap,
+			basePaths,
+			this.tunnelOrderCache
+		);
+		return { basePaths, tunnels, tunnelOffsets };
+	});
 
 	cornerPoints = $derived.by<CornerPointInfo[]>(() => {
 		const { basePaths } = this.tunnelData;
@@ -294,10 +303,10 @@ export class EditorState {
 		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
 		await TunnelOrderService.set(projectId, key, lineIds, viewId);
 		this.tunnelOrderCache = { ...this.tunnelOrderCache, [key]: lineIds };
-		this.tunnelOrderVersion++;
 	}
 
 	async loadCornerRadii() {
+		await this.flushRadiusWrites();
 		if (!this.project?.id) return;
 		const projectId = this.project.id;
 		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
@@ -332,18 +341,39 @@ export class EditorState {
 		this.cornerRadiiCache = map;
 	}
 
+	pendingRadius = new Map<string, { projectId: number; viewId?: number; radius?: number }>();
+	radiusTimer: ReturnType<typeof setTimeout> | null = null;
+
 	async setCornerRadius(key: string, radius: number | undefined) {
 		if (!this.project?.id) return;
-		const projectId = this.project.id;
-		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
 		if (radius !== undefined) {
-			await CornerRadiusService.set(projectId, key, radius, viewId);
 			this.cornerRadiiCache = { ...this.cornerRadiiCache, [key]: radius };
 		} else {
-			await CornerRadiusService.remove(projectId, key, viewId);
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
-			const { [key]: _, ...rest } = this.cornerRadiiCache;
+			const rest = { ...this.cornerRadiiCache };
+			delete rest[key];
 			this.cornerRadiiCache = rest;
+		}
+		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
+		this.pendingRadius.set(key, { projectId: this.project.id, viewId, radius });
+		if (!this.radiusTimer) {
+			this.radiusTimer = setTimeout(() => void this.flushRadiusWrites(), 300);
+		}
+	}
+
+	async flushRadiusWrites() {
+		if (this.radiusTimer) {
+			clearTimeout(this.radiusTimer);
+			this.radiusTimer = null;
+		}
+		if (this.pendingRadius.size === 0) return;
+		const entries = [...this.pendingRadius.entries()];
+		this.pendingRadius.clear();
+		for (const [key, e] of entries) {
+			if (e.radius !== undefined) {
+				await CornerRadiusService.set(e.projectId, key, e.radius, e.viewId);
+			} else {
+				await CornerRadiusService.remove(e.projectId, key, e.viewId);
+			}
 		}
 	}
 
@@ -548,9 +578,13 @@ export class EditorState {
 		this.selectedAnchorIds = [];
 		this.selectedSegment = null;
 		this.hovered = null;
-		this.tunnelOrderVersion = 0;
 		this.tunnelOrderCache = {};
 		this.cornerRadiiCache = {};
+		this.pendingRadius.clear();
+		if (this.radiusTimer) {
+			clearTimeout(this.radiusTimer);
+			this.radiusTimer = null;
+		}
 		this.placementMode = null;
 		this.hiddenLineIds = new SvelteSet<number>();
 		this.stationToDelete = null;

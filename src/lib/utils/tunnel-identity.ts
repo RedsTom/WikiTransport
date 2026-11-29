@@ -1,4 +1,6 @@
-import type { PathVertex, VertexKind } from '$lib/types';
+import { LINE_SPACING } from '$lib/constants/schematic';
+import type { PathVertex, SegmentRef, VertexKind } from '$lib/types';
+import { distToSegment } from './geometry';
 
 const KIND_PRIORITY: Record<VertexKind, number> = {
 	station: 0,
@@ -56,6 +58,38 @@ export function tunnelKeyOf(u: PathVertex, v: PathVertex): string {
 
 export function cornerKeyOf(v: PathVertex): string {
 	return v.token;
+}
+
+export function tunnelBandWidth(lineCount: number): number {
+	return Math.max(lineCount * LINE_SPACING + 16, 24);
+}
+
+export function hitTestSegment(
+	pos: { x: number; y: number },
+	tunnels: Iterable<{
+		key: string;
+		u: { x: number; y: number };
+		v: { x: number; y: number };
+		lines: Set<number>;
+	}>,
+	corners: Iterable<{ key: string; x: number; y: number }>
+): SegmentRef | null {
+	for (const corner of corners) {
+		if (Math.hypot(pos.x - corner.x, pos.y - corner.y) <= 14) {
+			return { kind: 'corner', key: corner.key };
+		}
+	}
+	let best: SegmentRef | null = null;
+	let bestDist = Infinity;
+	for (const tunnel of tunnels) {
+		const dist = distToSegment(pos.x, pos.y, tunnel.u.x, tunnel.u.y, tunnel.v.x, tunnel.v.y);
+		const limit = tunnelBandWidth(tunnel.lines.size) / 2;
+		if (dist <= limit && dist < bestDist) {
+			best = { kind: 'tunnel', key: tunnel.key };
+			bestDist = dist;
+		}
+	}
+	return best;
 }
 
 export function isCornerVertex(prev: PathVertex, curr: PathVertex, next: PathVertex): boolean {

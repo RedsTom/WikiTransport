@@ -18,6 +18,13 @@
 		radius = editorState.cornerRadii[cornerKey] ?? 0;
 	});
 
+	$effect(() => {
+		const key = cornerKey;
+		return () => {
+			if (key) void editorState.flushRadiusWrites();
+		};
+	});
+
 	function handleRadiusChange() {
 		if (radius > 0) {
 			editorState.setCornerRadius(cornerKey, radius);

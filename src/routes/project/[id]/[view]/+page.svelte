@@ -92,6 +92,11 @@
 			if (editorState.placementMode) {
 				editorState.placementMode = null;
 				editorState.pendingLineInsert = null;
+			} else if (editorState.selectedSegment) {
+				editorState.clearSegmentSelection();
+				if (editorState.rightTab === 'tunnel' || editorState.rightTab === 'corner') {
+					editorState.rightTab = null;
+				}
 			} else if (editorState.isMultiSelecting || editorState.selectedAnchorId) {
 				editorState.clearSelection();
 			} else if (editorState.selectedStationId) {
@@ -131,6 +136,7 @@
 			e.preventDefault();
 			editorState.selectedLineId = null;
 			editorState.clearSelection();
+			editorState.clearSegmentSelection();
 			editorState.selectedAnchorId = null;
 			editorState.selectedTransitTypeId = null;
 		}

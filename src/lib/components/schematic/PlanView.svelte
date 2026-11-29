@@ -20,13 +20,16 @@
 		screenToSvgRaw,
 		distToSegment,
 		closestPointOnSegment,
-		buildTunnels,
-		computeLineOffsets
+		hitTestSegment
 	} from '$lib/utils/schematic';
+	import type { Tunnel } from '$lib/utils/schematic';
+	import { LINE_WIDTH } from '$lib/constants/schematic';
 	import { useViewport } from '$lib/utils/useViewport.svelte';
 	import { useContextMenu } from '$lib/utils/useContextMenu.svelte';
 	import SchematicGrid from './SchematicGrid.svelte';
 	import SchematicLines from './SchematicLines.svelte';
+	import SchematicTunnelHits from './SchematicTunnelHits.svelte';
+	import SchematicCornerHits from './SchematicCornerHits.svelte';
 	import SchematicStations from './SchematicStations.svelte';
 	import SchematicAnchors from './SchematicAnchors.svelte';
 	import SchematicSelectionRect from './SchematicSelectionRect.svelte';
@@ -71,17 +74,25 @@
 			return;
 		}
 
-		if (target.tagName === 'circle') return;
-		if (target.tagName === 'polygon' && target.closest('[data-anchor-id]')) return;
-
-		if (target.tagName === 'path' && target.closest('[data-line]')) {
-			const lineEl = target.closest('[data-line]') as SVGElement;
-			const lineId = Number(lineEl.getAttribute('data-line'));
-			editorState.selectedLineId = lineId;
-			editorState.clearSelection();
-			editorState.selectedAnchorId = null;
-			editorState.selectedTransitTypeId = null;
-			editorState.rightTab = 'line';
+		const hit = resolveClick(target);
+		if (hit?.kind === 'anchor' || hit?.kind === 'station') return;
+		if (hit?.kind === 'corner') {
+			editorState.selectSegment({ kind: 'corner', key: hit.key });
+			editorState.rightTab = 'corner';
+			return;
+		}
+		if (hit?.kind === 'tunnel') {
+			const single = tunnelSingleLine(hit.tunnel);
+			if (single != null && isClickOnLineStroke(e, hit.tunnel, single)) {
+				selectLine(single);
+				return;
+			}
+			editorState.selectSegment({ kind: 'tunnel', key: hit.tunnel.key });
+			editorState.rightTab = 'tunnel';
+			return;
+		}
+		if (hit?.kind === 'line') {
+			selectLine(hit.lineId);
 			return;
 		}
 
@@ -328,34 +339,67 @@
 		}
 
 		if (target.tagName === 'circle') {
+			const cornerEl = target.closest('[data-corner-key]');
+			if (cornerEl) {
+				const key = cornerEl.getAttribute('data-corner-key');
+				if (key) {
+					editorState.selectSegment({ kind: 'corner', key });
+					editorState.rightTab = 'corner';
+					return;
+				}
+			}
 			const stationId = Number(target.getAttribute('data-station-id'));
 			const station = editorState.stations.find((s) => s.id === stationId);
 			if (!station) return;
 			pendingContextStationId = stationId;
 			ctxMenu.show(e, buildStationContextMenu(stationId));
-		} else if (target.tagName === 'path' && target.closest('[data-line]')) {
-			const lineEl = target.closest('[data-line]') as SVGElement;
-			const lineId = Number(lineEl.getAttribute('data-line'));
-			editorState.selectedLineId = lineId;
-			editorState.rightTab = 'line';
-			const rawPos = screenToSvgRaw(e, svgEl!);
-			ctxMenu.show(e, [
-				{ label: m.edit_line(), icon: 'edit', action: () => {} },
-				{ separator: true, label: '', action: () => {} },
-				{
-					label: m.add_anchor(),
-					icon: 'anchor',
-					action: () => addAnchorOnLine(rawPos.x, rawPos.y, lineId)
-				},
-				{
-					label: m.delete_line(),
-					icon: 'delete',
-					action: () => {
-						editorState.lineToDelete = lineId;
-						editorState.deleteLineOpen = true;
-					}
+			return;
+		}
+
+		const tunnelEl = target.closest('[data-tunnel-key]');
+		if (tunnelEl) {
+			const key = tunnelEl.getAttribute('data-tunnel-key');
+			const tunnel = key ? renderingData.tunnels.get(key) : undefined;
+			if (tunnel) {
+				const rawPos = screenToSvgRaw(e, svgEl!);
+				const single = tunnelSingleLine(tunnel);
+				if (single != null && isClickOnLineStroke(e, tunnel, single)) {
+					selectLine(single);
+					ctxMenu.show(e, lineContextItems(single, rawPos.x, rawPos.y));
+					return;
 				}
-			]);
+				editorState.selectSegment({ kind: 'tunnel', key: tunnel.key });
+				editorState.rightTab = 'tunnel';
+				const items: ContextMenuItem[] = [
+					{
+						label: m.tunnel_arrangement(),
+						icon: 'linear_scale',
+						action: () => {
+							editorState.selectSegment({ kind: 'tunnel', key: tunnel.key });
+							editorState.rightTab = 'tunnel';
+						}
+					}
+				];
+				if (single != null) {
+					items.push(
+						{ separator: true, label: '', action: () => {} },
+						{
+							label: m.add_anchor(),
+							icon: 'anchor',
+							action: () => addAnchorOnLine(rawPos.x, rawPos.y, single)
+						}
+					);
+				}
+				ctxMenu.show(e, items);
+				return;
+			}
+		}
+
+		if (target.tagName === 'path' && target.closest('[data-line]')) {
+			const lineId = Number(target.closest('[data-line]')?.getAttribute('data-line'));
+			selectLine(lineId);
+			const rawPos = screenToSvgRaw(e, svgEl!);
+			ctxMenu.show(e, lineContextItems(lineId, rawPos.x, rawPos.y));
 		} else {
 			const pos = screenToSvg(e, svgEl!);
 			ctxMenu.show(e, [
@@ -372,6 +416,26 @@
 				}
 			]);
 		}
+	}
+
+	function lineContextItems(lineId: number, rawX: number, rawY: number): ContextMenuItem[] {
+		return [
+			{ label: m.edit_line(), icon: 'edit', action: () => {} },
+			{ separator: true, label: '', action: () => {} },
+			{
+				label: m.add_anchor(),
+				icon: 'anchor',
+				action: () => addAnchorOnLine(rawX, rawY, lineId)
+			},
+			{
+				label: m.delete_line(),
+				icon: 'delete',
+				action: () => {
+					editorState.lineToDelete = lineId;
+					editorState.deleteLineOpen = true;
+				}
+			}
+		];
 	}
 
 	function handleMouseMove(e: MouseEvent) {
@@ -429,7 +493,24 @@
 			}
 		} else {
 			viewport.movePan(e.clientX, e.clientY);
+			if (!editorState.placementMode) {
+				const rawPos = screenToSvgRaw(e, svg);
+				const hit = hitTestSegment(
+					rawPos,
+					renderingData.tunnels.values(),
+					editorState.cornerPoints
+				);
+				const cur = editorState.hovered;
+				if (hit?.key !== cur?.key || hit?.kind !== cur?.kind) {
+					editorState.setHovered(hit);
+				}
+			}
 		}
+	}
+
+	function handleMouseLeave() {
+		handleMouseUp();
+		editorState.setHovered(null);
 	}
 
 	async function handleMouseUp() {
@@ -554,26 +635,55 @@
 		editorState.rightTab = 'station';
 	}
 
-	let renderingData = $derived.by(() => {
-		void editorState.tunnelOrderVersion;
-		const { basePaths, tunnels } = buildTunnels(
-			editorState.lines,
-			editorState.routePoints,
-			editorState.anchorPoints,
-			(id) => {
-				const s = editorState.stationMap.get(id);
-				return s ? editorState.stationPosition(s) : null;
-			},
-			editorState.effectiveHiddenLineIds
-		);
-		const tunnelOffsets = computeLineOffsets(
-			tunnels,
-			editorState.lineMap,
-			basePaths,
-			editorState.tunnelOrder
-		);
-		return { basePaths, tunnels, tunnelOffsets };
-	});
+	let renderingData = $derived(editorState.renderingData);
+
+	function selectLine(lineId: number) {
+		editorState.selectedLineId = lineId;
+		editorState.clearSelection();
+		editorState.selectedAnchorId = null;
+		editorState.selectedTransitTypeId = null;
+		editorState.rightTab = 'line';
+	}
+
+	function resolveClick(
+		target: SVGElement
+	):
+		| { kind: 'anchor' }
+		| { kind: 'station' }
+		| { kind: 'corner'; key: string }
+		| { kind: 'tunnel'; tunnel: Tunnel }
+		| { kind: 'line'; lineId: number }
+		| null {
+		if (target.closest('[data-anchor-id]')) return { kind: 'anchor' };
+		const cornerEl = target.closest('[data-corner-key]');
+		if (cornerEl) {
+			const key = cornerEl.getAttribute('data-corner-key');
+			if (key) return { kind: 'corner', key };
+		}
+		if (target.tagName === 'circle') return { kind: 'station' };
+		const tunnelEl = target.closest('[data-tunnel-key]');
+		if (tunnelEl) {
+			const key = tunnelEl.getAttribute('data-tunnel-key');
+			const tunnel = key ? renderingData.tunnels.get(key) : undefined;
+			if (tunnel) return { kind: 'tunnel', tunnel };
+		}
+		const lineEl = target.closest('[data-line]');
+		if (target.tagName === 'path' && lineEl) {
+			return { kind: 'line', lineId: Number(lineEl.getAttribute('data-line')) };
+		}
+		return null;
+	}
+
+	function tunnelSingleLine(tunnel: Tunnel): number | null {
+		return tunnel.lines.size === 1 ? Array.from(tunnel.lines)[0] : null;
+	}
+
+	function isClickOnLineStroke(e: MouseEvent, tunnel: Tunnel, lineId: number): boolean {
+		const rawPos = screenToSvgRaw(e, svgEl!);
+		const line = editorState.lineMap.get(lineId);
+		const half = (line?.strokeWidth ?? LINE_WIDTH) / 2 + 2;
+		return distToSegment(rawPos.x, rawPos.y, tunnel.u.x, tunnel.u.y, tunnel.v.x, tunnel.v.y) < half;
+	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -606,7 +716,7 @@
 		onmousedown={handleMouseDown}
 		onmousemove={handleMouseMove}
 		onmouseup={handleMouseUp}
-		onmouseleave={handleMouseUp}
+		onmouseleave={handleMouseLeave}
 		onwheel={viewport.handleWheel}
 		oncontextmenu={handleContextMenu}
 	>
@@ -617,51 +727,8 @@
 			viewBoxHeight={viewport.viewBoxHeight}
 		/>
 		<SchematicLines {renderingData} />
-		{#if editorState.hoveredTunnelKey}
-			{@const tunnel = renderingData.tunnels.get(editorState.hoveredTunnelKey)}
-			{#if tunnel}
-				{@const x1 = tunnel.u.x}
-				{@const y1 = tunnel.u.y}
-				{@const x2 = tunnel.v.x}
-				{@const y2 = tunnel.v.y}
-				{@const dx = x2 - x1}
-				{@const dy = y2 - y1}
-				{@const len = Math.sqrt(dx * dx + dy * dy)}
-				{@const nx = len > 0 ? (-dy / len) * 18 : 0}
-				{@const ny = len > 0 ? (dx / len) * 18 : 0}
-				<path
-					d="M {x1 + nx} {y1 + ny} L {x2 + nx} {y2 + ny} M {x1 - nx} {y1 - ny} L {x2 - nx} {y2 - ny}"
-					fill="none"
-					stroke="rgba(100, 200, 255, 0.35)"
-					stroke-width="24"
-					stroke-linecap="round"
-					pointer-events="none"
-				/>
-				<path
-					d="M {x1} {y1} L {x2} {y2}"
-					fill="none"
-					stroke="rgba(100, 200, 255, 0.9)"
-					stroke-width="5"
-					stroke-linecap="round"
-					pointer-events="none"
-				/>
-			{/if}
-		{/if}
-		{#if editorState.hoveredCornerKey}
-			{@const corner = editorState.cornerPointMap.get(editorState.hoveredCornerKey)}
-			{#if corner}
-				<circle
-					cx={corner.x}
-					cy={corner.y}
-					r="14"
-					fill="rgba(100, 200, 255, 0.15)"
-					stroke="rgba(100, 200, 255, 0.6)"
-					stroke-width="3"
-					pointer-events="none"
-				/>
-				<circle cx={corner.x} cy={corner.y} r="4" fill="rgba(100, 200, 255, 0.9)" pointer-events="none" />
-			{/if}
-		{/if}
+		<SchematicTunnelHits tunnels={renderingData.tunnels} />
+		<SchematicCornerHits />
 		{#if isRubberBanding}
 			<SchematicSelectionRect
 				x={selectionRect.x}

@@ -3,7 +3,6 @@
 	import { flip } from 'svelte/animate';
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
-	import { LineService } from '$lib/services/LineService';
 	import { DND_DROP_TARGET_STYLE } from '$lib/constants/schematic';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
 
@@ -52,16 +51,6 @@
 		isDragging = false;
 		const orderedIds = dndItems.map((item) => item.lineId);
 		await editorState.setTunnelOrder(tunnelKey, orderedIds);
-
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const zIndexMap = new Map<number, number>();
-		for (let i = 0; i < orderedIds.length; i++) {
-			zIndexMap.set(orderedIds[i], i);
-		}
-		for (const [lid, z] of zIndexMap) {
-			await LineService.updateLine(lid, { zIndex: z });
-		}
-		await editorState.loadLines();
 	}
 </script>
 
