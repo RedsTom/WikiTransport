@@ -2,7 +2,7 @@
 id: segments
 title: Segments & Corners
 order: 6
-updated: 2026-05-17
+updated: 2026-11-29
 ---
 
 ## What are Segments?
@@ -21,10 +21,9 @@ When lines share a segment, you can control which line appears on top:
 
 The top line in the list is drawn on the outside (furthest from the center), and the bottom line is drawn on the inside.
 
-## Visual Indicators
+## Single Segments
 
-- **Hover** over a shared segment on the canvas — it highlights in blue to show the shared path
-- **Select** a shared segment to see and edit its properties in the right panel
+A segment used by only one line appears under **Single segments** in the Segments panel. Click it to see its endpoints and jump to that spot on the canvas.
 
 ## Corner Rounding
 
@@ -35,3 +34,14 @@ When a line changes direction at a station, it creates a corner. You can adjust 
 3. In the right panel (Corners section), use the slider to adjust the **corner radius**
 
 Smaller values = sharper corners. Larger values = rounder curves.
+
+Reset a corner to its default radius with <guide-btn icon="restore">Reset to default</guide-btn>.
+
+## Selecting Segments
+
+Segments can only be selected when the **Segments** panel is open in the left bar:
+
+- With the panel closed, clicking a segment behaves like a normal click — it selects the line or station underneath.
+- With the panel open, clicking a shared segment selects it and opens its properties in the right panel.
+
+When a segment is selected, it highlights on the canvas so you can see exactly which path it covers.

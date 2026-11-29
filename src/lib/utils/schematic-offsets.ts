@@ -8,7 +8,8 @@ export function computeLineOffsets(
 	tunnels: Map<string, Tunnel>,
 	lineMap: Map<number, { id?: number; transitTypeId?: number }>,
 	basePaths: Map<number, PathVertex[]>,
-	tunnelOrder?: Record<string, number[]>
+	tunnelOrder?: Record<string, number[]>,
+	tunnelSpacings?: Record<string, number>
 ): Map<string, Map<number, Point>> {
 	const lineOffsetsInTunnel = new Map<string, Map<number, Point>>();
 
@@ -47,10 +48,11 @@ export function computeLineOffsets(
 			ny = dx / len;
 		}
 
+		const spacing = tunnelSpacings?.[key] ?? LINE_SPACING;
 		const offsets = new Map<number, Point>();
 		for (let i = 0; i < sortedLines.length; i++) {
 			const lid = sortedLines[i];
-			const d = (i - (sortedLines.length - 1) / 2) * LINE_SPACING;
+			const d = (i - (sortedLines.length - 1) / 2) * spacing;
 			offsets.set(lid, { x: nx * d, y: ny * d });
 		}
 		lineOffsetsInTunnel.set(key, offsets);

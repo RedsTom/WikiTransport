@@ -12,4 +12,5 @@ export interface Station {
 	subtitleAlign?: string;
 	anchorDx?: number;
 	anchorDy?: number;
+	interchangeGroupId?: string;
 }

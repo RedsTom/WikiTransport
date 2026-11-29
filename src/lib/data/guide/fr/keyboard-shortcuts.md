@@ -47,6 +47,15 @@ updated: 2026-05-17
 | `D`     | Tout désélectionner                   |
 | `Échap` | Annuler le mode de placement en cours |
 
+## Panneau Segments
+
+| Touche  | Action                                      |
+| ------- | ------------------------------------------- |
+| `Échap` | Fermer le panneau Segments / désélectionner |
+| `D`     | Désélectionner le segment sélectionné       |
+
+> **Astuce :** Cliquer sur un segment ne le sélectionne que si le panneau Segments est ouvert dans la barre de gauche. Sinon, un clic normal sélectionne la ligne ou la station en dessous.
+
 ## Référence rapide
 
 1. **Placer des stations :** `S`, clic sur le canevas, taper le nom, Entrée

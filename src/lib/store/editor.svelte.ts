@@ -22,6 +22,7 @@ import { TransitTypeService } from '../services/TransitTypeService';
 import { AnchorPointService } from '../services/AnchorPointService';
 import { ViewService } from '../services/ViewService';
 import { TunnelOrderService } from '../services/TunnelOrderService';
+import { TunnelSpacingService } from '../services/TunnelSpacingService';
 import { CornerRadiusService } from '../services/CornerRadiusService';
 
 export class EditorState {
@@ -184,10 +185,15 @@ export class EditorState {
 	}
 
 	tunnelOrderCache = $state<Record<string, number[]>>({});
+	tunnelSpacingsCache = $state<Record<string, number>>({});
 	cornerRadiiCache = $state<Record<string, number>>({});
 
 	get tunnelOrder(): Record<string, number[]> {
 		return this.tunnelOrderCache;
+	}
+
+	get tunnelSpacings(): Record<string, number> {
+		return this.tunnelSpacingsCache;
 	}
 
 	get cornerRadii(): Record<string, number> {
@@ -200,7 +206,8 @@ export class EditorState {
 			tunnels,
 			this.lineMap,
 			basePaths,
-			this.tunnelOrderCache
+			this.tunnelOrderCache,
+			this.tunnelSpacingsCache
 		);
 		return { basePaths, tunnels, tunnelOffsets };
 	});
@@ -290,6 +297,78 @@ export class EditorState {
 		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
 		await TunnelOrderService.set(projectId, key, lineIds, viewId);
 		this.tunnelOrderCache = { ...this.tunnelOrderCache, [key]: lineIds };
+	}
+
+	async loadTunnelSpacings() {
+		await this.flushSpacingWrites();
+		if (!this.project?.id) return;
+		const projectId = this.project.id;
+		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
+		if (!this.isGlobalView && viewId == null) {
+			this.tunnelSpacingsCache = {};
+			return;
+		}
+		let entries =
+			viewId != null
+				? await TunnelSpacingService.getForView(projectId, viewId)
+				: await TunnelSpacingService.getGlobal(projectId);
+
+		const universe = this.segmentUniverse();
+		if (universe) {
+			const orphanIds = entries
+				.filter((e) => !universe.tunnelKeys.has(e.tunnelKey))
+				.map((e) => e.id)
+				.filter((id): id is number => id != null);
+			if (orphanIds.length > 0) await TunnelSpacingService.deleteByIds(orphanIds);
+			entries = entries.filter((e) => universe.tunnelKeys.has(e.tunnelKey));
+		}
+
+		const best = new Map<string, (typeof entries)[number]>();
+		for (const e of entries) {
+			const prev = best.get(e.tunnelKey);
+			if (!prev || (e.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) best.set(e.tunnelKey, e);
+		}
+		const spacingMap: Record<string, number> = {};
+		for (const [key, e] of best) {
+			spacingMap[key] = e.spacing;
+		}
+		this.tunnelSpacingsCache = spacingMap;
+	}
+
+	pendingSpacing = new Map<string, { projectId: number; viewId?: number; spacing?: number }>();
+	spacingTimer: ReturnType<typeof setTimeout> | null = null;
+
+	async setTunnelSpacing(key: string, spacing: number | undefined) {
+		if (!this.project?.id) return;
+		if (spacing !== undefined) {
+			this.tunnelSpacingsCache = { ...this.tunnelSpacingsCache, [key]: spacing };
+		} else {
+			const rest = { ...this.tunnelSpacingsCache };
+			delete rest[key];
+			this.tunnelSpacingsCache = rest;
+		}
+		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
+		this.pendingSpacing.set(key, { projectId: this.project.id, viewId, spacing });
+		if (!this.spacingTimer) {
+			this.spacingTimer = setTimeout(() => void this.flushSpacingWrites(), 300);
+		}
+	}
+
+	async flushSpacingWrites() {
+		if (this.spacingTimer) {
+			clearTimeout(this.spacingTimer);
+			this.spacingTimer = null;
+		}
+		if (this.pendingSpacing.size === 0) return;
+		const entries = [...this.pendingSpacing.entries()];
+		this.pendingSpacing.clear();
+		for (const [key, e] of entries) {
+			if (e.spacing !== undefined) {
+				await TunnelSpacingService.set(e.projectId, key, e.spacing, e.viewId);
+			} else {
+				await TunnelSpacingService.remove(e.projectId, key, e.viewId);
+			}
+		}
 	}
 
 	async loadCornerRadii() {
@@ -423,6 +502,10 @@ export class EditorState {
 
 	stationHiddenInterchangeLineIds(station: Station): number[] {
 		return this._stationViewValue<number[]>(station, 'hiddenInterchangeLineIds', []);
+	}
+
+	stationInterchangeGroupId(station: Station): string | undefined {
+		return this._stationViewValue<string | undefined>(station, 'interchangeGroupId', undefined);
 	}
 
 	private _stationViewValue<T>(
@@ -566,7 +649,13 @@ export class EditorState {
 		this.selectedSegment = null;
 		this.hovered = null;
 		this.tunnelOrderCache = {};
+		this.tunnelSpacingsCache = {};
 		this.cornerRadiiCache = {};
+		this.pendingSpacing.clear();
+		if (this.spacingTimer) {
+			clearTimeout(this.spacingTimer);
+			this.spacingTimer = null;
+		}
 		this.pendingRadius.clear();
 		if (this.radiusTimer) {
 			clearTimeout(this.radiusTimer);

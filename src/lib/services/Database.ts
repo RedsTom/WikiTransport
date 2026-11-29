@@ -9,6 +9,7 @@ import type {
 	View,
 	ViewStation,
 	TunnelOrderEntry,
+	TunnelSpacingEntry,
 	CornerRadiusEntry
 } from '../types';
 
@@ -22,6 +23,7 @@ export class TransitDatabase extends Dexie {
 	views!: Table<View, number>;
 	viewStations!: Table<ViewStation, number>;
 	tunnelOrders!: Table<TunnelOrderEntry, number>;
+	tunnelSpacings!: Table<TunnelSpacingEntry, number>;
 	cornerRadii!: Table<CornerRadiusEntry, number>;
 
 	constructor() {
@@ -48,6 +50,10 @@ export class TransitDatabase extends Dexie {
 			.upgrade((tx) =>
 				Promise.all([tx.table('tunnelOrders').clear(), tx.table('cornerRadii').clear()])
 			);
+
+		this.version(10).stores({
+			tunnelSpacings: '++id, projectId, viewId, tunnelKey, [projectId+viewId]'
+		});
 	}
 }
 

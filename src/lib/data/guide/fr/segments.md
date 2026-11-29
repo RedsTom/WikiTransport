@@ -2,7 +2,7 @@
 id: segments
 title: Segments & Coins
 order: 6
-updated: 2026-05-17
+updated: 2026-11-29
 ---
 
 ## Que sont les segments partagés ?
@@ -21,10 +21,9 @@ Quand des lignes partagent un segment, vous pouvez contrôler quelle ligne appar
 
 La ligne en haut de la liste est dessinée à l'extérieur (la plus éloignée du centre), et celle en bas à l'intérieur.
 
-## Indicateurs visuels
+## Segments simples
 
-- **Survolez** un segment partagé sur le canevas — il se met en évidence en bleu
-- **Sélectionnez** un segment partagé pour voir et modifier ses propriétés dans le panneau droit
+Un segment utilisé par une seule ligne apparaît sous **Segments simples** dans le panneau Segments. Cliquez dessus pour voir ses extrémités et accéder à cet endroit sur le canevas.
 
 ## Arrondi des coins
 
@@ -35,3 +34,14 @@ Quand une ligne change de direction à une station, elle crée un coin. Vous pou
 3. Dans le panneau droit (section Coins), utilisez le curseur pour ajuster le **rayon d'arrondi**
 
 Valeurs petites = coins plus nets. Valeurs grandes = courbes plus rondes.
+
+Réinitialisez un coin à son rayon par défaut avec <guide-btn icon="restore">Réinitialiser</guide-btn>.
+
+## Sélection des segments
+
+Les segments ne peuvent être sélectionnés que lorsque le panneau **Segments** est ouvert dans la barre de gauche :
+
+- Quand le panneau est fermé, cliquer sur un segment se comporte comme un clic normal — il sélectionne la ligne ou la station en dessous.
+- Quand le panneau est ouvert, cliquer sur un segment partagé le sélectionne et ouvre ses propriétés dans le panneau droit.
+
+Quand un segment est sélectionné, il se met en évidence sur le canevas pour que vous puissiez voir exactement quel parcours il recouvre.

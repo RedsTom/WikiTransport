@@ -3,7 +3,7 @@
 	import type { Tunnel } from '$lib/utils/schematic';
 	import { tunnelBandWidth } from '$lib/utils/schematic';
 
-	let { tunnels }: { tunnels: Map<string, Tunnel> } = $props();
+	let { tunnels, interactive }: { tunnels: Map<string, Tunnel>; interactive: boolean } = $props();
 
 	let hoverTunnel = $derived(
 		editorState.hovered?.kind === 'tunnel' ? tunnels.get(editorState.hovered.key) : undefined
@@ -13,18 +13,20 @@
 	);
 </script>
 
-{#each Array.from(tunnels.values()) as tunnel (tunnel.key)}
-	<path
-		d={`M ${tunnel.u.x} ${tunnel.u.y} L ${tunnel.v.x} ${tunnel.v.y}`}
-		fill="none"
-		stroke="transparent"
-		stroke-width={tunnelBandWidth(tunnel.lines.size)}
-		stroke-linecap="butt"
-		pointer-events="stroke"
-		class="cursor-pointer"
-		data-tunnel-key={tunnel.key}
-	/>
-{/each}
+{#if interactive}
+	{#each Array.from(tunnels.values()) as tunnel (tunnel.key)}
+		<path
+			d={`M ${tunnel.u.x} ${tunnel.u.y} L ${tunnel.v.x} ${tunnel.v.y}`}
+			fill="none"
+			stroke="transparent"
+			stroke-width={tunnelBandWidth(tunnel.lines.size)}
+			stroke-linecap="butt"
+			pointer-events="stroke"
+			class="cursor-pointer"
+			data-tunnel-key={tunnel.key}
+		/>
+	{/each}
+{/if}
 
 {#if hoverTunnel && hoverTunnel.key !== selectTunnel?.key}
 	<path

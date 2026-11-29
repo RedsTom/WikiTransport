@@ -12,6 +12,7 @@
 	import { ViewService } from '$lib/services/ViewService';
 	import { ViewStationService } from '$lib/services/ViewStationService';
 	import { TunnelOrderService } from '$lib/services/TunnelOrderService';
+	import { TunnelSpacingService } from '$lib/services/TunnelSpacingService';
 	import { CornerRadiusService } from '$lib/services/CornerRadiusService';
 	import { CircularProgress, IconButton, Button } from '$lib/components/ui';
 	import { generateExportSvg, buildExportSvgForPreview } from '$lib/utils/svg-export';
@@ -223,6 +224,7 @@
 			const universe = computeSegmentUniverse(lines, routePoints, anchorPoints, positionOf);
 			const liveLineIds = new Set(lines.map((l) => l.id).filter((id): id is number => id != null));
 			const tunnelOrder: Record<string, number[]> = {};
+			const tunnelSpacings: Record<string, number> = {};
 			const cornerRadii: Record<string, number> = {};
 			if (isGlobal || activeView) {
 				const orderRows =
@@ -232,6 +234,14 @@
 				for (const e of orderRows) {
 					if (!universe.tunnelKeys.has(e.tunnelKey)) continue;
 					tunnelOrder[e.tunnelKey] = e.lineIds.filter((id) => liveLineIds.has(id));
+				}
+				const spacingRows =
+					tunnelScopeViewId != null
+						? await TunnelSpacingService.getForView(project.id!, tunnelScopeViewId)
+						: await TunnelSpacingService.getGlobal(project.id!);
+				for (const e of spacingRows) {
+					if (!universe.tunnelKeys.has(e.tunnelKey)) continue;
+					tunnelSpacings[e.tunnelKey] = e.spacing;
 				}
 				const radiusRows =
 					tunnelScopeViewId != null
@@ -254,6 +264,7 @@
 				hiddenLineIds,
 				hiddenStationIds,
 				tunnelOrder,
+				tunnelSpacings,
 				cornerRadii
 			};
 

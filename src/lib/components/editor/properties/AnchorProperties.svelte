@@ -4,6 +4,7 @@
 	import { EditorService } from '$lib/services/EditorService';
 
 	import { Button, NumberInput, Dialog } from '$lib/components/ui';
+	import { GRID_SIZE } from '$lib/constants/schematic';
 
 	let anchorPosX = $state(0);
 	let anchorPosY = $state(0);
@@ -25,10 +26,12 @@
 	});
 
 	async function setAnchorPosition(x: number, y: number) {
-		anchorPosX = x;
-		anchorPosY = y;
+		const snappedX = Math.round(x / GRID_SIZE) * GRID_SIZE;
+		const snappedY = Math.round(y / GRID_SIZE) * GRID_SIZE;
+		anchorPosX = snappedX;
+		anchorPosY = snappedY;
 		if (selectedAnchor?.id) {
-			await EditorService.updateAnchorPosition(editorState, selectedAnchor.id, x, y);
+			await EditorService.updateAnchorPosition(editorState, selectedAnchor.id, snappedX, snappedY);
 		}
 	}
 

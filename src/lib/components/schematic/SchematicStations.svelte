@@ -4,6 +4,8 @@
 	import { getLabelLayout } from '$lib/utils/schematic';
 	import { getBadgeLayout } from '$lib/utils/svg-export/badge-layout';
 	import { POINT_RADIUS, DIR_CFG } from '$lib/constants/schematic';
+	import { computeStationPill } from '$lib/utils/station-pill';
+	import { computeInterchangeEdges } from '$lib/utils/interchange-links';
 	import type { IconShape } from '$lib/types';
 	import SchematicBadges from './SchematicBadges.svelte';
 
@@ -23,7 +25,50 @@
 			return (la.name ?? '').localeCompare(lb.name ?? '');
 		});
 	}
+
+	let visibleStationsForEdges = $derived(
+		editorState.stations
+			.filter(
+				(s) =>
+					s.id != null &&
+					(editorState.isGlobalView || !editorState.effectiveHiddenStationIds.has(s.id))
+			)
+			.map((s) => {
+				const pos = editorState.stationPosition(s);
+				return {
+					id: s.id!,
+					x: pos.x,
+					y: pos.y,
+					groupId: editorState.stationInterchangeGroupId(s)
+				};
+			})
+	);
+	let interchangeEdges = $derived(computeInterchangeEdges(visibleStationsForEdges));
 </script>
+
+<g id="interchange-edges" class="pointer-events-none">
+	{#each interchangeEdges as edge (`${edge.stationIdA}-${edge.stationIdB}`)}
+		<line
+			x1={edge.x1}
+			y1={edge.y1}
+			x2={edge.x2}
+			y2={edge.y2}
+			stroke="currentColor"
+			stroke-width={5}
+			stroke-linecap="round"
+			class="text-on-surface"
+		/>
+		<line
+			x1={edge.x1}
+			y1={edge.y1}
+			x2={edge.x2}
+			y2={edge.y2}
+			stroke="white"
+			stroke-width={3}
+			stroke-linecap="round"
+		/>
+	{/each}
+</g>
 
 {#each editorState.stations as station (station.id)}
 	{@const isHidden =
@@ -37,24 +82,48 @@
 		{@const subAlign = editorState.stationSubtitleAlign(station)}
 		{@const anchorDx = editorState.stationAnchorDx(station)}
 		{@const anchorDy = editorState.stationAnchorDy(station)}
-		<circle
-			cx={pos.x}
-			cy={pos.y}
-			r={POINT_RADIUS}
-			fill="white"
-			stroke={isSelected ? 'black' : 'currentColor'}
-			stroke-width={isSelected ? 4 : 2}
-			class="cursor-pointer text-on-surface {isSelected ? '' : 'hover:stroke-primary'}"
-			role="button"
-			tabindex="-1"
-			onmousedown={(e) => onstartdragstation(e, station.id!)}
-			data-station-id={station.id}
-		/>
-		{@const hasSubtitle = !!station.subtitle}
 		{@const servingLineIds = [
 			...new Set((editorState.routePointsByStation.get(station.id!) ?? []).map((rp) => rp.lineId))
 		].filter((id) => editorState.lineMap.has(id))}
 		{@const hiddenLineIdsSet = editorState.effectiveHiddenLineIds}
+		{@const visibleServingLineIds = servingLineIds.filter((id) => !hiddenLineIdsSet.has(id))}
+		{@const pill = computeStationPill(
+			station.id!,
+			pos,
+			visibleServingLineIds,
+			editorState.renderingData.basePaths,
+			editorState.renderingData.tunnels,
+			editorState.renderingData.tunnelOffsets,
+			editorState.cornerRadii
+		)}
+		{#if pill.isPill}
+			<path
+				d={pill.path}
+				fill="white"
+				stroke={isSelected ? 'black' : 'currentColor'}
+				stroke-width={isSelected ? 4 : 2}
+				class="cursor-pointer text-on-surface {isSelected ? '' : 'hover:stroke-primary'}"
+				role="button"
+				tabindex="-1"
+				onmousedown={(e) => onstartdragstation(e, station.id!)}
+				data-station-id={station.id}
+			/>
+		{:else}
+			<circle
+				cx={pos.x}
+				cy={pos.y}
+				r={POINT_RADIUS}
+				fill="white"
+				stroke={isSelected ? 'black' : 'currentColor'}
+				stroke-width={isSelected ? 4 : 2}
+				class="cursor-pointer text-on-surface {isSelected ? '' : 'hover:stroke-primary'}"
+				role="button"
+				tabindex="-1"
+				onmousedown={(e) => onstartdragstation(e, station.id!)}
+				data-station-id={station.id}
+			/>
+		{/if}
+		{@const hasSubtitle = !!station.subtitle}
 		{@const hiddenInterchangeIds = editorState.stationHiddenInterchangeLineIds(station)}
 		{@const hiddenInterchangeIdsSet = new Set(hiddenInterchangeIds)}
 		{@const rawBadgeLineIds = servingLineIds.filter(

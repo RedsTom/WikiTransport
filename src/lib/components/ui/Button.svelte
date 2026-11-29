@@ -21,6 +21,7 @@
 </script>
 
 {#if href}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a {href} class="m3-button m3-button--{variant} {className}" {...rest}>
 		{@render children?.()}
 	</a>

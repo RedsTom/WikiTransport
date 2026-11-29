@@ -300,6 +300,26 @@
 		);
 	}
 
+	let interchangeGroupId = $derived(
+		selectedStation ? editorState.stationInterchangeGroupId(selectedStation) : undefined
+	);
+
+	async function removeInterchangeGroup() {
+		if (!selectedStation?.id) return;
+		if (editorState.isGlobalView) {
+			await StationService.updateStation(selectedStation.id, { interchangeGroupId: undefined });
+			delete selectedStation.interchangeGroupId;
+		} else if (editorState.activeViewId !== null) {
+			await ViewStationService.updateViewStation(editorState.activeViewId, selectedStation.id, {
+				interchangeGroupId: undefined
+			});
+			const vs = editorState.viewStations.find(
+				(v) => v.viewId === editorState.activeViewId && v.stationId === selectedStation!.id
+			);
+			if (vs) delete vs.interchangeGroupId;
+		}
+	}
+
 	async function handleDeleteStation() {
 		await EditorService.deleteStation(editorState, selectedStation!.id!);
 	}
@@ -341,6 +361,27 @@
 				/>
 			</div>
 		</div>
+
+		{#if interchangeGroupId}
+			<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
+				<div class="flex items-center justify-between text-sm text-on-surface-variant">
+					<span class="flex items-center gap-1">
+						<span class="material-symbols-outlined text-base">link</span>
+						{m.interchange_group()}
+					</span>
+					<button
+						class="material-symbols-outlined cursor-pointer text-base text-on-surface-variant hover:text-error"
+						onclick={removeInterchangeGroup}
+						aria-label={m.ungroup_interchange()}
+					>
+						link_off
+					</button>
+				</div>
+				<span class="font-mono text-xs break-all text-on-surface-variant/60">
+					{interchangeGroupId.slice(0, 8)}…
+				</span>
+			</div>
+		{/if}
 
 		<StationLabelControls
 			subtitle={stationSubtitle}

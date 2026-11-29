@@ -77,7 +77,7 @@
 	}
 
 	const {
-		elements: { trigger: lineTrigger, menu: lineMenuEl, item: lineItem }
+		elements: { trigger: lineTrigger, menu: lineMenuEl }
 	} = createDropdownMenu({
 		positioning: { placement: 'top-start' }
 	});
@@ -98,7 +98,6 @@
 			class="h-3 w-3 shrink-0 rounded-full"
 			style="background-color: {selectedLineChip?.color || '#ccc'}"
 		></div>
-		<!-- eslint-disable-next-line svelte/require-store-reactive-access -->
 		<button
 			type="button"
 			{...$lineTrigger}

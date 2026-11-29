@@ -5,6 +5,7 @@ import { StationService } from './StationService';
 import { LineService } from './LineService';
 import { ViewService } from './ViewService';
 import { TunnelOrderService } from './TunnelOrderService';
+import { TunnelSpacingService } from './TunnelSpacingService';
 import { CornerRadiusService } from './CornerRadiusService';
 import { ViewStationService } from './ViewStationService';
 import { AnchorPointService } from './AnchorPointService';
@@ -25,6 +26,7 @@ export class EditorService {
 		await state.loadAnchorPoints(state.activeViewId ?? undefined);
 		await state.loadViews();
 		await state.loadTunnelOrders();
+		await state.loadTunnelSpacings();
 		await state.loadCornerRadii();
 	}
 
@@ -40,6 +42,7 @@ export class EditorService {
 		}
 		await state.loadAnchorPoints(viewId ?? undefined);
 		await state.loadTunnelOrders();
+		await state.loadTunnelSpacings();
 		await state.loadCornerRadii();
 	}
 
@@ -77,6 +80,11 @@ export class EditorService {
 			await TunnelOrderService.set(projectId, entry.tunnelKey, entry.lineIds, viewId);
 		}
 
+		const globalSpacings = await TunnelSpacingService.getGlobal(projectId);
+		for (const entry of globalSpacings) {
+			await TunnelSpacingService.set(projectId, entry.tunnelKey, entry.spacing, viewId);
+		}
+
 		const globalCorners = await CornerRadiusService.getGlobal(projectId);
 		for (const entry of globalCorners) {
 			await CornerRadiusService.set(projectId, entry.cornerKey, entry.radius, viewId);
@@ -94,6 +102,7 @@ export class EditorService {
 		await AnchorPointService.deleteForView(viewId);
 		await ViewService.delete(viewId);
 		await TunnelOrderService.removeForView(viewId);
+		await TunnelSpacingService.removeForView(viewId);
 		await CornerRadiusService.removeForView(viewId);
 		if (state.activeViewId === viewId) {
 			state.activeViewId = null;

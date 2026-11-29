@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { editorState } from '$lib/store/editor.svelte';
 
+	let { interactive }: { interactive: boolean } = $props();
+
 	let hoverCorner = $derived(
 		editorState.hovered?.kind === 'corner'
 			? editorState.cornerPointMap.get(editorState.hovered.key)
@@ -13,17 +15,19 @@
 	);
 </script>
 
-{#each editorState.cornerPoints as corner (corner.key)}
-	<circle
-		cx={corner.x}
-		cy={corner.y}
-		r="14"
-		fill="transparent"
-		pointer-events="fill"
-		class="cursor-pointer"
-		data-corner-key={corner.key}
-	/>
-{/each}
+{#if interactive}
+	{#each editorState.cornerPoints as corner (corner.key)}
+		<circle
+			cx={corner.x}
+			cy={corner.y}
+			r="14"
+			fill="transparent"
+			pointer-events="fill"
+			class="cursor-pointer"
+			data-corner-key={corner.key}
+		/>
+	{/each}
+{/if}
 
 {#if hoverCorner && hoverCorner.key !== selectCorner?.key}
 	<circle

@@ -48,6 +48,7 @@ export class ProjectService {
 				db.views,
 				db.viewStations,
 				db.tunnelOrders,
+				db.tunnelSpacings,
 				db.cornerRadii
 			],
 			async () => {
@@ -58,6 +59,7 @@ export class ProjectService {
 				await db.anchorPoints.where('lineId').anyOf(lineKeys).delete();
 				await db.viewStations.where('viewId').anyOf(viewKeys).delete();
 				await db.tunnelOrders.where({ projectId: id }).delete();
+				await db.tunnelSpacings.where({ projectId: id }).delete();
 				await db.cornerRadii.where({ projectId: id }).delete();
 				await db.lines.where({ projectId: id }).delete();
 				await db.transitTypes.where({ projectId: id }).delete();

@@ -4,7 +4,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 
 	let {
-		onSelect = (_lineId: number) => {},
+		onSelect = () => {},
 		excludeLineIds = new Set<number>(),
 		onlyShowLineIds = undefined as Set<number> | undefined
 	}: {

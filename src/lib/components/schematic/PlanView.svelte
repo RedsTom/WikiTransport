@@ -3,6 +3,7 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import { EditorService } from '$lib/services/EditorService';
 	import { StationService } from '$lib/services/StationService';
+	import { ViewStationService } from '$lib/services/ViewStationService';
 	import { AnchorPointService } from '$lib/services/AnchorPointService';
 	import {
 		ContextMenu,
@@ -23,7 +24,7 @@
 		hitTestSegment
 	} from '$lib/utils/schematic';
 	import type { Tunnel } from '$lib/utils/schematic';
-	import { LINE_WIDTH } from '$lib/constants/schematic';
+	import { LINE_WIDTH, GRID_SIZE } from '$lib/constants/schematic';
 	import { useViewport } from '$lib/utils/useViewport.svelte';
 	import { useContextMenu } from '$lib/utils/useContextMenu.svelte';
 	import SchematicGrid from './SchematicGrid.svelte';
@@ -126,7 +127,10 @@
 		for (const aid of editorState.selectedAnchorIds) {
 			const ap = editorState.anchorPoints.find((a) => a.id === aid);
 			if (ap) {
-				dragStartPositions.set(aid, { x: ap.schematicX, y: ap.schematicY });
+				dragStartPositions.set(aid, {
+					x: Math.round(ap.schematicX / GRID_SIZE) * GRID_SIZE,
+					y: Math.round(ap.schematicY / GRID_SIZE) * GRID_SIZE
+				});
 			}
 		}
 		editorState.selectedTransitTypeId = null;
@@ -206,8 +210,8 @@
 		if (!best || best.dist > 60) return;
 		await AnchorPointService.create(
 			lineId,
-			best.cx,
-			best.cy,
+			Math.round(best.cx / GRID_SIZE) * GRID_SIZE,
+			Math.round(best.cy / GRID_SIZE) * GRID_SIZE,
 			best.order,
 			editorState.activeViewId ?? undefined
 		);
@@ -252,8 +256,8 @@
 			if (!best || best.dist > 60) return;
 			await AnchorPointService.create(
 				best.lineId,
-				best.cx,
-				best.cy,
+				Math.round(best.cx / GRID_SIZE) * GRID_SIZE,
+				Math.round(best.cy / GRID_SIZE) * GRID_SIZE,
 				best.order,
 				editorState.activeViewId ?? undefined
 			);
@@ -304,6 +308,77 @@
 				searchable: true,
 				disabled: linesToRemove.length === 0,
 				children: []
+			},
+			{ separator: true, label: '', action: () => {} },
+			{
+				label: m.group_interchange(),
+				icon: 'link',
+				disabled: editorState.selectedStationIds.length < 2,
+				action: async () => {
+					const groupId = crypto.randomUUID();
+					const idsToGroup = editorState.selectedStationIds.includes(stationId)
+						? editorState.selectedStationIds
+						: [...editorState.selectedStationIds, stationId];
+					for (const sid of idsToGroup) {
+						const st = editorState.stations.find((s) => s.id === sid);
+						if (!st) continue;
+						if (editorState.isGlobalView) {
+							await StationService.updateStation(sid, { interchangeGroupId: groupId });
+							st.interchangeGroupId = groupId;
+						} else if (editorState.activeViewId != null) {
+							await ViewStationService.updateViewStation(editorState.activeViewId, sid, {
+								interchangeGroupId: groupId
+							});
+							const vs = editorState.viewStations.find(
+								(v) => v.viewId === editorState.activeViewId && v.stationId === sid
+							);
+							if (vs) {
+								vs.interchangeGroupId = groupId;
+							} else {
+								editorState.viewStations = [
+									...editorState.viewStations,
+									{
+										id: undefined,
+										viewId: editorState.activeViewId,
+										stationId: sid,
+										schematicX: st.schematicX,
+										schematicY: st.schematicY,
+										interchangeGroupId: groupId
+									} as import('$lib/types').ViewStation
+								];
+							}
+						}
+					}
+				}
+			},
+			{
+				label: m.ungroup_interchange(),
+				icon: 'link_off',
+				disabled: (() => {
+					const st = editorState.stations.find((s) => s.id === stationId);
+					return st ? !editorState.stationInterchangeGroupId(st) : true;
+				})(),
+				action: async () => {
+					const idsToUngroup = editorState.selectedStationIds.includes(stationId)
+						? editorState.selectedStationIds
+						: [stationId];
+					for (const sid of idsToUngroup) {
+						const st = editorState.stations.find((s) => s.id === sid);
+						if (!st) continue;
+						if (editorState.isGlobalView) {
+							await StationService.updateStation(sid, { interchangeGroupId: undefined });
+							delete st.interchangeGroupId;
+						} else if (editorState.activeViewId != null) {
+							await ViewStationService.updateViewStation(editorState.activeViewId, sid, {
+								interchangeGroupId: undefined
+							});
+							const vs = editorState.viewStations.find(
+								(v) => v.viewId === editorState.activeViewId && v.stationId === sid
+							);
+							if (vs) delete vs.interchangeGroupId;
+						}
+					}
+				}
 			}
 		];
 	}
@@ -348,6 +423,15 @@
 					return;
 				}
 			}
+			const stationId = Number(target.getAttribute('data-station-id'));
+			const station = editorState.stations.find((s) => s.id === stationId);
+			if (!station) return;
+			pendingContextStationId = stationId;
+			ctxMenu.show(e, buildStationContextMenu(stationId));
+			return;
+		}
+
+		if (target.tagName === 'path' && target.hasAttribute('data-station-id')) {
 			const stationId = Number(target.getAttribute('data-station-id'));
 			const station = editorState.stations.find((s) => s.id === stationId);
 			if (!station) return;
@@ -486,14 +570,14 @@
 				if (ap) {
 					const orig = dragStartPositions.get(aid);
 					if (orig) {
-						ap.schematicX = orig.x + deltaX;
-						ap.schematicY = orig.y + deltaY;
+						ap.schematicX = Math.round((orig.x + deltaX) / GRID_SIZE) * GRID_SIZE;
+						ap.schematicY = Math.round((orig.y + deltaY) / GRID_SIZE) * GRID_SIZE;
 					}
 				}
 			}
 		} else {
 			viewport.movePan(e.clientX, e.clientY);
-			if (!editorState.placementMode) {
+			if (segmentMode && !editorState.placementMode) {
 				const rawPos = screenToSvgRaw(e, svg);
 				const hit = hitTestSegment(
 					rawPos,
@@ -504,6 +588,8 @@
 				if (hit?.key !== cur?.key || hit?.kind !== cur?.kind) {
 					editorState.setHovered(hit);
 				}
+			} else if (editorState.hovered !== null) {
+				editorState.setHovered(null);
 			}
 		}
 	}
@@ -589,8 +675,8 @@
 					const ap = editorState.anchorPoints.find((a) => a.id === aid);
 					if (ap) {
 						await AnchorPointService.update(ap.id!, {
-							schematicX: ap.schematicX,
-							schematicY: ap.schematicY
+							schematicX: Math.round(ap.schematicX / GRID_SIZE) * GRID_SIZE,
+							schematicY: Math.round(ap.schematicY / GRID_SIZE) * GRID_SIZE
 						});
 					}
 				}
@@ -628,7 +714,10 @@
 		for (const aid of editorState.selectedAnchorIds) {
 			const ap = editorState.anchorPoints.find((a) => a.id === aid);
 			if (ap) {
-				dragStartPositions.set(aid, { x: ap.schematicX, y: ap.schematicY });
+				dragStartPositions.set(aid, {
+					x: Math.round(ap.schematicX / GRID_SIZE) * GRID_SIZE,
+					y: Math.round(ap.schematicY / GRID_SIZE) * GRID_SIZE
+				});
 			}
 		}
 		editorState.selectedTransitTypeId = null;
@@ -636,6 +725,7 @@
 	}
 
 	let renderingData = $derived(editorState.renderingData);
+	let segmentMode = $derived(editorState.leftTab === 'tunnels');
 
 	function selectLine(lineId: number) {
 		editorState.selectedLineId = lineId;
@@ -727,8 +817,8 @@
 			viewBoxHeight={viewport.viewBoxHeight}
 		/>
 		<SchematicLines {renderingData} />
-		<SchematicTunnelHits tunnels={renderingData.tunnels} />
-		<SchematicCornerHits />
+		<SchematicTunnelHits tunnels={renderingData.tunnels} interactive={segmentMode} />
+		<SchematicCornerHits interactive={segmentMode} />
 		{#if isRubberBanding}
 			<SchematicSelectionRect
 				x={selectionRect.x}

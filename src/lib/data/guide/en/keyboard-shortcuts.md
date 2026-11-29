@@ -47,6 +47,15 @@ updated: 2026-05-17
 | `D`   | Deselect everything           |
 | `Esc` | Cancel current placement mode |
 
+## Segments Panel
+
+| Key   | Action                              |
+| ----- | ----------------------------------- |
+| `Esc` | Close the Segments panel / deselect |
+| `D`   | Deselect the selected segment       |
+
+> **Tip:** Clicking a segment only selects it when the Segments panel is open in the left bar. Otherwise, a normal click selects the line or station underneath.
+
 ## Quick Reference
 
 1. **Place stations:** `S`, click on canvas, type name, Enter

@@ -22,4 +22,5 @@ export interface ViewStation {
 	interchangeBadgeMode?: InterchangeBadgeMode;
 	interchangeBadgeDirection?: InterchangeBadgeDirection;
 	hiddenInterchangeLineIds?: number[];
+	interchangeGroupId?: string;
 }

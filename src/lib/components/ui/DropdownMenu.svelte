@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* eslint-disable svelte/require-store-reactive-access */
 	import { createDropdownMenu } from '@melt-ui/svelte';
 
 	let {

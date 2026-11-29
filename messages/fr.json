@@ -154,6 +154,7 @@
 	"tunnels": "Segments",
 	"tunnel": "Segment",
 	"tunnel_arrangement": "Ordre des lignes",
+	"line_spacing": "Écartement des lignes",
 	"segments_shared": "Segments partagés",
 	"segments_single": "Segments simples",
 	"segments_search_placeholder": "Rechercher lignes et stations",
@@ -201,5 +202,10 @@
 	"last_updated": "Dernière mise à jour",
 	"section_not_found": "Section introuvable",
 	"beta_notice": "WikiTransport est encore en bêta et peut contenir des bugs.",
-	"report_bug": "Signaler un bug"
+	"report_bug": "Signaler un bug",
+	"group_interchange": "Grouper comme correspondance",
+	"ungroup_interchange": "Retirer du groupe de correspondance",
+	"interchange_group": "Groupe de correspondance",
+	"interchange_group_id": "ID du groupe : {id}",
+	"interchange_select_multiple": "Sélectionner plusieurs stations pour les grouper"
 }

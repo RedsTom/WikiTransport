@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.16.0-beta (2026-11-29)
+
+**EN:** Segment selection & corner rounding overhaul
+
+- Clicking a shared segment now selects it when the Segments panel is open — otherwise normal line/station selection applies
+- Corner radius now applies consistently to all corners of a line
+- Line reordering in a shared segment updates all shared segments between those lines
+- Segment and corner settings persist across station and anchor drags
+- Settings reset cleanly for existing projects
+
+**FR:** Refonte : sélection des segments et arrondi des coins
+
+- Le clic sur un segment partagé le sélectionne désormais quand le panneau Segments est ouvert — sinon la sélection normale de ligne/station s'applique
+- Le rayon d'arrondi s'applique maintenant de façon cohérente à tous les coins d'une ligne
+- Le réordonnancement des lignes dans un segment partagé met à jour tous les segments partagés entre ces lignes
+- Les paramètres de segments et de coins persistent lors des déplacements de stations et d'ancres
+- Réinitialisation propre des paramètres pour les projets existants
+
 ## 0.15.2-beta (2026-05-17)
 
 **EN:** Hotfix: Project Opening Crash

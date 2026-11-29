@@ -48,6 +48,7 @@
 </script>
 
 <div class="guide-content prose prose-sm max-w-none">
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 	{@html processedHtml}
 </div>
 

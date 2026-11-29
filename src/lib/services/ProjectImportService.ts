@@ -11,6 +11,7 @@ import type {
 	View,
 	ViewStation,
 	TunnelOrderEntry,
+	TunnelSpacingEntry,
 	CornerRadiusEntry
 } from '../types';
 
@@ -118,6 +119,10 @@ export class ProjectImportService {
 		const rawCornerRadii: { cornerKey: string; radius: number; _viewExportId?: number }[] =
 			cornerRadiiFile ? JSON.parse(await cornerRadiiFile.async('string')) : [];
 
+		const tunnelSpacingsFile = zip.file('tunnelSpacings.json');
+		const rawTunnelSpacings: { tunnelKey: string; spacing: number; _viewExportId?: number }[] =
+			tunnelSpacingsFile ? JSON.parse(await tunnelSpacingsFile.async('string')) : [];
+
 		return await db.transaction(
 			'rw',
 			[
@@ -130,6 +135,7 @@ export class ProjectImportService {
 				db.views,
 				db.viewStations,
 				db.tunnelOrders,
+				db.tunnelSpacings,
 				db.cornerRadii
 			],
 			async () => {
@@ -254,6 +260,17 @@ export class ProjectImportService {
 					} as TunnelOrderEntry);
 				}
 
+				for (const e of rawTunnelSpacings) {
+					await db.tunnelSpacings.add({
+						projectId,
+						viewId:
+							e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined,
+						tunnelKey: remapSegmentKey(e.tunnelKey, stationExportToNew, anchorExportToNew),
+						spacing: e.spacing,
+						updatedAt: Date.now()
+					} as TunnelSpacingEntry);
+				}
+
 				for (const e of rawCornerRadii) {
 					await db.cornerRadii.add({
 						projectId,
@@ -329,6 +346,7 @@ export class ProjectImportService {
 			await db.viewStations.where('viewId').anyOf(viewKeys).delete();
 		}
 		await db.tunnelOrders.where({ projectId }).delete();
+		await db.tunnelSpacings.where({ projectId }).delete();
 		await db.cornerRadii.where({ projectId }).delete();
 
 		await db.lines.where({ projectId }).delete();

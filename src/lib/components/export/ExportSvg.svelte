@@ -75,7 +75,7 @@
 		<ExportLines {data} {renderingData} />
 	</g>
 	<g id="stations">
-		<ExportStations {data} {isGlobal} />
+		<ExportStations {data} {isGlobal} {renderingData} />
 	</g>
 	{#if legendExt}
 		<ExportLegend

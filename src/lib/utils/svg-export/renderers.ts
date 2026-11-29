@@ -163,6 +163,12 @@ export function buildRenderingData(
 	);
 	const lineMap = new Map<number, { id?: number; transitTypeId?: number }>();
 	for (const l of data.lines) if (l.id != null) lineMap.set(l.id, l);
-	const tunnelOffsets = computeLineOffsets(tunnels, lineMap, basePaths, data.tunnelOrder);
+	const tunnelOffsets = computeLineOffsets(
+		tunnels,
+		lineMap,
+		basePaths,
+		data.tunnelOrder,
+		data.tunnelSpacings
+	);
 	return { basePaths, tunnels, tunnelOffsets };
 }
