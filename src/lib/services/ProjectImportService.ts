@@ -12,7 +12,9 @@ import type {
 	ViewStation,
 	TunnelOrderEntry,
 	TunnelSpacingEntry,
-	CornerRadiusEntry
+	CornerRadiusEntry,
+	InterchangeGroup,
+	InterchangeStyle
 } from '../types';
 
 const ZIP_MAGIC = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
@@ -61,6 +63,7 @@ export class ProjectImportService {
 			subtitleAlign?: string;
 			anchorDx?: number;
 			anchorDy?: number;
+			interchangeGroupId?: string;
 		}[] = JSON.parse(await zip.file('stations.json')!.async('string'));
 
 		const rawLines: {
@@ -109,6 +112,7 @@ export class ProjectImportService {
 			interchangeBadgeMode?: string;
 			interchangeBadgeDirection?: string;
 			_hiddenInterchangeLineExportIds?: number[];
+			interchangeGroupId?: string;
 		}[] = JSON.parse(await zip.file('viewStations.json')!.async('string'));
 
 		const tunnelOrdersFile = zip.file('tunnelOrders.json');
@@ -123,6 +127,17 @@ export class ProjectImportService {
 		const rawTunnelSpacings: { tunnelKey: string; spacing: number; _viewExportId?: number }[] =
 			tunnelSpacingsFile ? JSON.parse(await tunnelSpacingsFile.async('string')) : [];
 
+		const interchangeGroupsFile = zip.file('interchangeGroups.json');
+		const rawInterchangeGroups: {
+			_exportId: number;
+			name?: string;
+			style?: InterchangeStyle;
+			_stationExportIds?: number[];
+			_childGroupExportIds?: number[];
+			_hiddenLabelStationExportIds?: number[];
+			_viewExportId?: number;
+		}[] = interchangeGroupsFile ? JSON.parse(await interchangeGroupsFile.async('string')) : [];
+
 		return await db.transaction(
 			'rw',
 			[
@@ -136,7 +151,8 @@ export class ProjectImportService {
 				db.viewStations,
 				db.tunnelOrders,
 				db.tunnelSpacings,
-				db.cornerRadii
+				db.cornerRadii,
+				db.interchangeGroups
 			],
 			async () => {
 				let projectId: number;
@@ -189,7 +205,8 @@ export class ProjectImportService {
 						labelAnchor: s.labelAnchor,
 						subtitleAlign: s.subtitleAlign,
 						anchorDx: s.anchorDx,
-						anchorDy: s.anchorDy
+						anchorDy: s.anchorDy,
+						interchangeGroupId: s.interchangeGroupId
 					} as Station)) as number;
 					stationExportToNew.set(s._exportId, newId);
 				}
@@ -297,8 +314,36 @@ export class ProjectImportService {
 						interchangeBadgeDirection: vs.interchangeBadgeDirection,
 						hiddenInterchangeLineIds: (vs._hiddenInterchangeLineExportIds ?? []).map(
 							(id: number) => lineExportToNew.get(id)!
-						)
+						),
+						interchangeGroupId: vs.interchangeGroupId
 					} as ViewStation);
+				}
+
+				const groupExportToNew = new Map<number, number>();
+				for (const g of rawInterchangeGroups) {
+					const newId = (await db.interchangeGroups.add({
+						projectId,
+						viewId:
+							g._viewExportId !== undefined ? viewExportToNew.get(g._viewExportId) : undefined,
+						name: g.name,
+						style: g.style ?? 'narrow',
+						stationIds: (g._stationExportIds ?? [])
+							.map((id) => stationExportToNew.get(id))
+							.filter((id): id is number => id != null),
+						childGroupIds: [],
+						hiddenLabelStationIds: (g._hiddenLabelStationExportIds ?? [])
+							.map((id) => stationExportToNew.get(id))
+							.filter((id): id is number => id != null)
+					} as InterchangeGroup)) as number;
+					groupExportToNew.set(g._exportId, newId);
+				}
+				for (const g of rawInterchangeGroups) {
+					const newId = groupExportToNew.get(g._exportId);
+					if (newId == null || !g._childGroupExportIds?.length) continue;
+					const remapped = g._childGroupExportIds
+						.map((cid) => groupExportToNew.get(cid))
+						.filter((cid): cid is number => cid != null);
+					await db.interchangeGroups.update(newId, { childGroupIds: remapped });
 				}
 
 				await db.projects.update(projectId, { updatedAt: new Date() });
@@ -348,6 +393,7 @@ export class ProjectImportService {
 		await db.tunnelOrders.where({ projectId }).delete();
 		await db.tunnelSpacings.where({ projectId }).delete();
 		await db.cornerRadii.where({ projectId }).delete();
+		await db.interchangeGroups.where({ projectId }).delete();
 
 		await db.lines.where({ projectId }).delete();
 		await db.transitTypes.where({ projectId }).delete();

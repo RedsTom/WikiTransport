@@ -34,21 +34,29 @@ export class ProjectExportService {
 		const lineIds = lines.map((l) => l.id!);
 		const viewIds = views.map((v) => v.id!);
 
-		const [routePoints, anchorPoints, viewStations, tunnelOrders, tunnelSpacings, cornerRadii] =
-			await Promise.all([
-				lineIds.length > 0
-					? db.routePoints.where('lineId').anyOf(lineIds).toArray()
-					: Promise.resolve([] as RoutePoint[]),
-				lineIds.length > 0
-					? db.anchorPoints.where('lineId').anyOf(lineIds).toArray()
-					: Promise.resolve([] as AnchorPoint[]),
-				viewIds.length > 0
-					? db.viewStations.where('viewId').anyOf(viewIds).toArray()
-					: Promise.resolve([] as ViewStation[]),
-				db.tunnelOrders.where({ projectId }).toArray(),
-				db.tunnelSpacings.where({ projectId }).toArray(),
-				db.cornerRadii.where({ projectId }).toArray()
-			]);
+		const [
+			routePoints,
+			anchorPoints,
+			viewStations,
+			tunnelOrders,
+			tunnelSpacings,
+			cornerRadii,
+			interchangeGroups
+		] = await Promise.all([
+			lineIds.length > 0
+				? db.routePoints.where('lineId').anyOf(lineIds).toArray()
+				: Promise.resolve([] as RoutePoint[]),
+			lineIds.length > 0
+				? db.anchorPoints.where('lineId').anyOf(lineIds).toArray()
+				: Promise.resolve([] as AnchorPoint[]),
+			viewIds.length > 0
+				? db.viewStations.where('viewId').anyOf(viewIds).toArray()
+				: Promise.resolve([] as ViewStation[]),
+			db.tunnelOrders.where({ projectId }).toArray(),
+			db.tunnelSpacings.where({ projectId }).toArray(),
+			db.cornerRadii.where({ projectId }).toArray(),
+			db.interchangeGroups.where({ projectId }).toArray()
+		]);
 
 		const zip = new JSZip();
 
@@ -90,7 +98,8 @@ export class ProjectExportService {
 					labelAnchor: s.labelAnchor,
 					subtitleAlign: s.subtitleAlign,
 					anchorDx: s.anchorDx,
-					anchorDy: s.anchorDy
+					anchorDy: s.anchorDy,
+					interchangeGroupId: s.interchangeGroupId
 				}))
 			)
 		);
@@ -163,7 +172,8 @@ export class ProjectExportService {
 					anchorDy: vs.anchorDy,
 					interchangeBadgeMode: vs.interchangeBadgeMode,
 					interchangeBadgeDirection: vs.interchangeBadgeDirection,
-					_hiddenInterchangeLineExportIds: vs.hiddenInterchangeLineIds ?? []
+					_hiddenInterchangeLineExportIds: vs.hiddenInterchangeLineIds ?? [],
+					interchangeGroupId: vs.interchangeGroupId
 				}))
 			)
 		);
@@ -197,6 +207,21 @@ export class ProjectExportService {
 					cornerKey: e.cornerKey,
 					radius: e.radius,
 					...(e.viewId !== undefined ? { _viewExportId: e.viewId } : {})
+				}))
+			)
+		);
+
+		zip.file(
+			'interchangeGroups.json',
+			JSON.stringify(
+				interchangeGroups.map((g) => ({
+					_exportId: g.id!,
+					name: g.name,
+					style: g.style,
+					_stationExportIds: g.stationIds,
+					_childGroupExportIds: g.childGroupIds,
+					_hiddenLabelStationExportIds: g.hiddenLabelStationIds,
+					...(g.viewId !== undefined ? { _viewExportId: g.viewId } : {})
 				}))
 			)
 		);

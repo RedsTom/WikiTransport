@@ -7,6 +7,7 @@
 	import TypeProperties from './TypeProperties.svelte';
 	import ProjectProperties from './ProjectProperties.svelte';
 	import SegmentPanel from './properties/SegmentPanel.svelte';
+	import InterchangeProperties from './properties/InterchangeProperties.svelte';
 
 	let { width = $bindable(320) }: { width: number } = $props();
 
@@ -23,7 +24,7 @@
 	let hasLine = $derived(!!selectedLine);
 	let hasStation = $derived(!!selectedStation);
 	let hasAnchor = $derived(!!selectedAnchor);
-	let hasTunnel = $derived(!!editorState.selectedTunnel);
+	let hasSegment = $derived(!!editorState.selectedTunnel || !!editorState.selectedCorner);
 </script>
 
 <aside
@@ -40,10 +41,10 @@
 				{m.line()}
 			{:else if editorState.rightTab === 'station'}
 				{m.station()}
-			{:else if editorState.rightTab === 'tunnel'}
-				{m.tunnel()}
-			{:else if editorState.rightTab === 'corner'}
-				{m.corner_rounding()}
+			{:else if editorState.rightTab === 'interchange'}
+				{m.interchange_group()}
+			{:else if editorState.rightTab === 'segment'}
+				{editorState.selectedCorner ? m.corner_rounding() : m.tunnel()}
 			{/if}
 		</h2>
 		<button class="m3-icon-button" onclick={() => (editorState.rightTab = null)}>
@@ -61,9 +62,9 @@
 			<LineProperties />
 		{:else if editorState.rightTab === 'station' && (hasStation || hasAnchor)}
 			<StationProperties />
-		{:else if editorState.rightTab === 'tunnel' && hasTunnel}
-			<SegmentPanel />
-		{:else if editorState.rightTab === 'corner' && editorState.selectedCorner}
+		{:else if editorState.rightTab === 'interchange' && editorState.selectedInterchangeGroup}
+			<InterchangeProperties />
+		{:else if editorState.rightTab === 'segment' && hasSegment}
 			<SegmentPanel />
 		{/if}
 	</div>

@@ -6,14 +6,15 @@
 	import { LineService } from '$lib/services/LineService';
 	import { AnchorPointService } from '$lib/services/AnchorPointService';
 	import type { Line } from '$lib/types';
-	import { DND_DROP_TARGET_STYLE } from '$lib/constants/schematic';
+	import { DND_DROP_TARGET_STYLE, LINE_WIDTH } from '$lib/constants/schematic';
 
-	import { Button, TextField, Dialog, IconButton, NumberInput } from '$lib/components/ui';
+	import { Button, TextField, Dialog, IconButton, NumberInput, Tooltip } from '$lib/components/ui';
 
 	const flipDurationMs = 200;
 
 	let lineName = $state('');
 	let lineColor = $state('#000000');
+	let lineStrokeWidth = $state(LINE_WIDTH);
 	let lineDashPattern = $state('');
 	let lineZIndex = $state(0);
 
@@ -23,6 +24,7 @@
 		if (selectedLine) {
 			lineName = selectedLine.name;
 			lineColor = selectedLine.color;
+			lineStrokeWidth = selectedLine.strokeWidth ?? LINE_WIDTH;
 			lineDashPattern = selectedLine.dashPattern ?? '';
 			lineZIndex = selectedLine.zIndex;
 		}
@@ -232,6 +234,34 @@
 		step={1}
 		onchange={() => updateLine({ zIndex: lineZIndex })}
 	/>
+
+	<div class="flex items-end gap-2">
+		<NumberInput
+			label={m.stroke_width()}
+			bind:value={lineStrokeWidth}
+			min={1}
+			max={24}
+			step={1}
+			onchange={() => updateLine({ strokeWidth: lineStrokeWidth })}
+			class="flex-1"
+		/>
+		<Tooltip text={m.reset_default()}>
+			<IconButton
+				onclick={() => {
+					lineStrokeWidth = LINE_WIDTH;
+					updateLine({ strokeWidth: LINE_WIDTH });
+				}}
+				disabled={lineStrokeWidth === LINE_WIDTH}
+				class="!text-xs"
+			>
+				<span
+					class="material-symbols-outlined text-sm {lineStrokeWidth === LINE_WIDTH
+						? 'text-outline/40'
+						: ''}">undo</span
+				>
+			</IconButton>
+		</Tooltip>
+	</div>
 
 	<div class="flex flex-col gap-2">
 		<label class="text-sm text-on-surface-variant" for="dash-pattern-select"

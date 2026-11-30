@@ -5,7 +5,8 @@ import type {
 	RoutePoint,
 	AnchorPoint,
 	TransitType,
-	ViewStation
+	ViewStation,
+	InterchangeGroup
 } from '$lib/types';
 
 export interface ExportData {
@@ -21,6 +22,8 @@ export interface ExportData {
 	tunnelOrder?: Record<string, number[]>;
 	tunnelSpacings?: Record<string, number>;
 	cornerRadii?: Record<string, number>;
+	interchangeGroups?: InterchangeGroup[];
+	linkedInterchangeGroups?: InterchangeGroup[];
 }
 
 export interface ExportOptions {

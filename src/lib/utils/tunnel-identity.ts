@@ -98,8 +98,8 @@ export function remapSegmentKey(
 	return a <= b ? `${a};${b}` : `${b};${a}`;
 }
 
-export function tunnelBandWidth(lineCount: number): number {
-	return Math.max(lineCount * LINE_SPACING + 16, 24);
+export function tunnelBandWidth(lineCount: number, spacing: number = LINE_SPACING): number {
+	return Math.max(lineCount * spacing + 16, 24);
 }
 
 export function hitTestSegment(
@@ -110,7 +110,8 @@ export function hitTestSegment(
 		v: { x: number; y: number };
 		lines: Set<number>;
 	}>,
-	corners: Iterable<{ key: string; x: number; y: number }>
+	corners: Iterable<{ key: string; x: number; y: number }>,
+	tunnelSpacings?: Record<string, number>
 ): SegmentRef | null {
 	for (const corner of corners) {
 		if (Math.hypot(pos.x - corner.x, pos.y - corner.y) <= 14) {
@@ -121,7 +122,7 @@ export function hitTestSegment(
 	let bestDist = Infinity;
 	for (const tunnel of tunnels) {
 		const dist = distToSegment(pos.x, pos.y, tunnel.u.x, tunnel.u.y, tunnel.v.x, tunnel.v.y);
-		const limit = tunnelBandWidth(tunnel.lines.size) / 2;
+		const limit = tunnelBandWidth(tunnel.lines.size, tunnelSpacings?.[tunnel.key]) / 2;
 		if (dist <= limit && dist < bestDist) {
 			best = { kind: 'tunnel', key: tunnel.key };
 			bestDist = dist;

@@ -1,4 +1,4 @@
-import { GRID_SIZE } from '$lib/constants/schematic';
+import { SNAP_SIZE } from '$lib/constants/schematic';
 
 export type Point = { x: number; y: number };
 
@@ -8,8 +8,8 @@ export function screenToSvg(e: MouseEvent, svg: SVGSVGElement): Point {
 	pt.y = e.clientY;
 	const svgP = pt.matrixTransform(svg.getScreenCTM()?.inverse());
 	return {
-		x: Math.round(svgP.x / GRID_SIZE) * GRID_SIZE,
-		y: Math.round(svgP.y / GRID_SIZE) * GRID_SIZE
+		x: Math.round(svgP.x / SNAP_SIZE) * SNAP_SIZE,
+		y: Math.round(svgP.y / SNAP_SIZE) * SNAP_SIZE
 	};
 }
 
@@ -55,7 +55,7 @@ export function closestPointOnSegment(
 	return { x: ax + t * dx, y: ay + t * dy };
 }
 
-export function snapToGrid(value: number, gridSize: number = GRID_SIZE): number {
+export function snapToGrid(value: number, gridSize: number = SNAP_SIZE): number {
 	return Math.round(value / gridSize) * gridSize;
 }
 
@@ -95,8 +95,10 @@ export function getLabelLayout(
 	dx: number,
 	dy: number,
 	sx: number,
-	sy: number
-): { x: number; y: number; subtitleY: number } {
+	sy: number,
+	hasSubtitle: boolean = false,
+	labelDir?: string
+): { x: number; y: number; subtitleY: number; pivotX: number; pivotY: number } {
 	const anchorX =
 		(
 			{
@@ -125,12 +127,25 @@ export function getLabelLayout(
 			} as Record<string, number>
 		)[anchor] ?? sy;
 
-	let titleY: number;
-	if (anchor === 'N' || anchor === 'NE' || anchor === 'NW') titleY = anchorY - 3;
-	else if (anchor === 'S' || anchor === 'SE' || anchor === 'SW') titleY = anchorY + 9;
-	else titleY = anchorY + 3;
+	const isRotated =
+		labelDir === 'NE' || labelDir === 'SE' || labelDir === 'SW' || labelDir === 'NW';
 
-	return { x: anchorX, y: titleY, subtitleY: titleY + 13 };
+	let titleY: number;
+	if (isRotated || anchor === 'E' || anchor === 'W') {
+		titleY = hasSubtitle ? anchorY - 3 : anchorY + 4;
+	} else if (anchor === 'N' || anchor === 'NE' || anchor === 'NW') {
+		titleY = hasSubtitle ? anchorY - 16 : anchorY - 3;
+	} else {
+		titleY = anchorY + 9;
+	}
+
+	return {
+		x: anchorX,
+		y: titleY,
+		subtitleY: titleY + 13,
+		pivotX: anchorX,
+		pivotY: anchorY
+	};
 }
 
 export function scaleDashPattern(
@@ -138,27 +153,54 @@ export function scaleDashPattern(
 	strokeWidth: number
 ): string | undefined {
 	if (!pattern) return undefined;
-	const refWidth = 6;
-	const scale = strokeWidth / refWidth;
-	return pattern
-		.split(',')
-		.map((v) => String(Math.round(Number(v) * scale)))
-		.join(',');
+	const w = Math.max(1, strokeWidth);
+	const fmt = (n: number) => String(+n.toFixed(2));
+	switch (pattern) {
+		case '4,4':
+			return `${fmt(w * 1.5)},${fmt(w * 2)}`;
+		case '8,4':
+			return `${fmt(w * 3.5)},${fmt(w * 2)}`;
+		case '2,4':
+			return `0.01,${fmt(w * 2)}`;
+		case '8,4,2,4':
+			return `${fmt(w * 3.5)},${fmt(w * 2)},0.01,${fmt(w * 2)}`;
+		default:
+			return pattern
+				.split(',')
+				.map((v, idx) => {
+					const num = Number(v);
+					if (!Number.isFinite(num)) return v;
+					const scaled = num * (w / 2);
+					return fmt(idx % 2 === 1 ? scaled + w : Math.max(0.01, scaled));
+				})
+				.join(',');
+	}
 }
 
 export function partitionLineIdsByVisibility(
 	routePoints: import('$lib/types').RoutePoint[],
 	stationId: number,
-	hiddenLineIds: Set<number>
+	hiddenLineIds: Set<number>,
+	linkedStationIds?: number[]
 ): { visibleLineIds: number[]; hiddenLineIds: number[] } {
-	const servingLineIds = routePoints
-		.filter((rp) => rp.stationId === stationId)
-		.map((rp) => rp.lineId);
-	const visibleLineIds: number[] = [];
-	const hiddenLineIdsOut: number[] = [];
-	for (const lid of servingLineIds) {
-		if (hiddenLineIds.has(lid)) hiddenLineIdsOut.push(lid);
-		else visibleLineIds.push(lid);
+	const visibleSet = new Set<number>();
+	const hiddenSet = new Set<number>();
+
+	for (const rp of routePoints) {
+		if (rp.stationId !== stationId) continue;
+		if (hiddenLineIds.has(rp.lineId)) hiddenSet.add(rp.lineId);
+		else visibleSet.add(rp.lineId);
 	}
-	return { visibleLineIds, hiddenLineIds: hiddenLineIdsOut };
+
+	if (linkedStationIds && linkedStationIds.length > 1) {
+		const linkedSet = new Set(linkedStationIds);
+		for (const rp of routePoints) {
+			if (rp.stationId === stationId || !linkedSet.has(rp.stationId)) continue;
+			if (hiddenLineIds.has(rp.lineId) && !visibleSet.has(rp.lineId)) {
+				hiddenSet.add(rp.lineId);
+			}
+		}
+	}
+
+	return { visibleLineIds: [...visibleSet], hiddenLineIds: [...hiddenSet] };
 }

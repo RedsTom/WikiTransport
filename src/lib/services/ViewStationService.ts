@@ -35,6 +35,36 @@ export class ViewStationService {
 		}
 	}
 
+	static async bulkUpdateViewStations(
+		viewId: number,
+		stationIds: number[],
+		updates: ViewStationUpdate
+	): Promise<void> {
+		if (stationIds.length === 0) return;
+		try {
+			await db.transaction('rw', db.viewStations, db.stations, async () => {
+				for (const stationId of stationIds) {
+					const existing = await db.viewStations.where({ viewId, stationId }).first();
+					if (existing) {
+						await db.viewStations.update(existing.id!, updates);
+					} else {
+						const s = await db.stations.get(stationId);
+						if (!s) continue;
+						await db.viewStations.add({
+							viewId,
+							stationId,
+							schematicX: updates.schematicX ?? s.schematicX,
+							schematicY: updates.schematicY ?? s.schematicY,
+							...updates
+						} as ViewStation);
+					}
+				}
+			});
+		} catch (err) {
+			console.error('ViewStationService.bulkUpdateViewStations failed', err);
+		}
+	}
+
 	static async setPosition(
 		viewId: number,
 		stationId: number,
@@ -46,15 +76,13 @@ export class ViewStationService {
 		anchorDx?: number,
 		anchorDy?: number
 	): Promise<void> {
-		await this.updateViewStation(viewId, stationId, {
-			schematicX,
-			schematicY,
-			labelDirection,
-			labelAnchor,
-			subtitleAlign,
-			anchorDx,
-			anchorDy
-		});
+		const updates: ViewStationUpdate = { schematicX, schematicY };
+		if (labelDirection !== undefined) updates.labelDirection = labelDirection;
+		if (labelAnchor !== undefined) updates.labelAnchor = labelAnchor;
+		if (subtitleAlign !== undefined) updates.subtitleAlign = subtitleAlign;
+		if (anchorDx !== undefined) updates.anchorDx = anchorDx;
+		if (anchorDy !== undefined) updates.anchorDy = anchorDy;
+		await this.updateViewStation(viewId, stationId, updates);
 	}
 
 	static async setInterchangeBadgeMode(

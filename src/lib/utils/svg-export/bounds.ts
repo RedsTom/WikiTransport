@@ -16,14 +16,17 @@ import {
 	BADGE_GAP
 } from './renderers';
 import { getLegendDimensions } from './legend';
+import { computeInterchanges, getLinkedStationIds } from '../interchange-links';
 
 function getStationLabelExtent(
 	station: Station,
 	data: ExportData,
-	isGlobal: boolean
+	isGlobal: boolean,
+	hiddenLabelStationIds: Set<number>
 ): { minX: number; minY: number; maxX: number; maxY: number } | null {
 	const hiddenStations = new Set(data.hiddenStationIds);
 	if (hiddenStations.has(station.id!)) return null;
+	if (hiddenLabelStationIds.has(station.id!)) return null;
 
 	const pos = stationPos(station, data.viewStations, isGlobal);
 	const labelDir = stationLabelDir(station, data.viewStations, isGlobal);
@@ -31,9 +34,16 @@ function getStationLabelExtent(
 	const anchorDx = stationAnchorDx(station, data.viewStations, isGlobal);
 	const anchorDy = stationAnchorDy(station, data.viewStations, isGlobal);
 	const dCfg = DIR_CFG[labelDir] ?? DIR_CFG.E;
-	const layout = getLabelLayout(labelAnchor, anchorDx, anchorDy, pos.x, pos.y);
-
 	const hasSubtitle = !!station.subtitle;
+	const layout = getLabelLayout(
+		labelAnchor,
+		anchorDx,
+		anchorDy,
+		pos.x,
+		pos.y,
+		hasSubtitle,
+		labelDir
+	);
 	const titleFontSize = hasSubtitle ? 11 : 12;
 	const subFontSize = 9;
 	const titleW =
@@ -45,10 +55,15 @@ function getStationLabelExtent(
 	const textH = titleFontSize + (hasSubtitle ? subFontSize + 4 : 0);
 
 	const hiddenLines = new Set(data.hiddenLineIds);
+	const linkedIds = getLinkedStationIds(
+		data.linkedInterchangeGroups ?? data.interchangeGroups ?? [],
+		station.id!
+	);
 	const { hiddenLineIds: hids } = partitionLineIdsByVisibility(
 		data.routePoints,
 		station.id!,
-		hiddenLines
+		hiddenLines,
+		linkedIds
 	);
 	const nBadges = hids.length;
 
@@ -118,7 +133,8 @@ function getStationLabelExtent(
 			layout,
 			actualBadgeCount,
 			maxTextW,
-			dCfg.anchor
+			dCfg.anchor,
+			hasSubtitle
 		);
 
 		if (badgeLayout.centeringOffset) {
@@ -173,9 +189,17 @@ export function getContentBounds(
 	let minY = Math.min(...pts.map((p) => p.y));
 	let maxY = Math.max(...pts.map((p) => p.y));
 
+	const nodeMap = new Map<number, { id: number; x: number; y: number }>();
+	for (const st of data.stations) {
+		if (st.id == null || hiddenStations.has(st.id)) continue;
+		const pos = stationPos(st, data.viewStations, isGlobal);
+		nodeMap.set(st.id, { id: st.id, x: pos.x, y: pos.y });
+	}
+	const { hiddenLabelStationIds } = computeInterchanges(data.interchangeGroups ?? [], nodeMap);
+
 	for (const st of data.stations) {
 		if (hiddenStations.has(st.id!)) continue;
-		const ext = getStationLabelExtent(st, data, isGlobal);
+		const ext = getStationLabelExtent(st, data, isGlobal, hiddenLabelStationIds);
 		if (ext) {
 			minX = Math.min(minX, ext.minX);
 			maxX = Math.max(maxX, ext.maxX);

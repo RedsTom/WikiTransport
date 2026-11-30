@@ -87,6 +87,6 @@
 		/>
 	{/if}
 	<g id="interchanges">
-		<ExportBadges {data} {isGlobal} />
+		<ExportBadges {data} {isGlobal} {renderingData} />
 	</g>
 </svg>

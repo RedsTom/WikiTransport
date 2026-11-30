@@ -25,7 +25,7 @@ Vous pouvez travailler avec plusieurs stations à la fois :
 
 - **Ctrl+clic** ou **Maj+clic** sur une station pour l'ajouter à (ou la retirer de) la sélection
 - **Maj+glisser** sur le canevas vide dessine un **rectangle de sélection** — tout ce qui se trouve à l'intérieur est sélectionné
-- Une fois plusieurs stations sélectionnées, **glissez n'importe laquelle** pour toutes les déplacer ensemble. La barre d'outils affiche un compteur comme "3 Stations".
+- Une fois plusieurs stations sélectionnées, **glissez n'importe laquelle** pour toutes les déplacer ensemble (aimantation au demi-carreau). Modifier la direction, le positionnement, les distances, l'alignement X/Y ou les badges dans le panneau droit s'applique à toutes les stations sélectionnées.
 - Appuyez sur `Suppr` pour supprimer toutes les stations sélectionnées à la fois
 
 ## Propriétés d'une station
@@ -57,11 +57,23 @@ Pour configurer :
 
 ## Connexions de correspondance (Grouper des stations)
 
-Pour afficher une correspondance entre deux stations proches ou plus (dessinée sous forme d'une fine ligne blanche reliant les points) :
+Vous pouvez regrouper deux stations proches ou plus dans une **Correspondance** afin que leurs marqueurs s'ouvrent l'un vers l'autre avec une bordure uniforme (dans l'éditeur comme dans l'export SVG) :
 
-1. Sélectionnez deux stations ou plus avec **Ctrl+clic**, **Maj+clic** ou **Maj+glisser**
-2. Faites un clic droit sur l'une des stations sélectionnées et choisissez <guide-btn icon="link">Grouper comme correspondance</guide-btn>
-3. Pour retirer une station du groupe, faites un clic droit et choisissez <guide-btn icon="link_off">Retirer du groupe de correspondance</guide-btn>, ou cliquez sur l'icône de séparation dans le panneau droit sous **Groupe de correspondance**
+**Méthode 1 — Onglet Stations (panneau gauche) :** Ouvrez <guide-btn icon="location_on">Stations</guide-btn> et cliquez sur **+** à côté de **Correspondances**, ou cliquez sur une correspondance existante pour la modifier.
+
+**Méthode 2 — Panneau droit d'une station :** Sélectionnez une station, ouvrez la section **Correspondance** et choisissez une autre station dans **Ajouter une station au groupe**.
+
+**Méthode 3 — Multi-sélection :** Sélectionnez deux stations ou plus avec **Ctrl+clic**, **Maj+clic** ou **Maj+glisser**, puis cliquez sur <guide-btn icon="link">Grouper comme correspondance</guide-btn> dans la barre d'outils ou via le clic droit.
+
+### Options de correspondance (Panneau droit)
+
+Cliquez sur un connecteur sur le canevas ou ouvrez l'onglet <guide-btn icon="hub">Correspondance</guide-btn> à droite pour la configurer :
+
+- **Style du connecteur** — choisissez **Affiné** (pont blanc plus fin qui s'ouvre dans les ronds) ou **Pilule** (capsule continue de même largeur que les ronds)
+- **Stations et noms** — cliquez sur l'icône œil à côté de chaque station pour masquer les noms redondants dans la correspondance
+- **Correspondances imbriquées** — imbriquez une correspondance dans une autre (par exemple une correspondance métro en pilule reliée par un pont affiné à une station de tram)
+
+Les correspondances sont personnalisables par vue et conservées dans les exports `.wtp`.
 
 ## Supprimer une station
 

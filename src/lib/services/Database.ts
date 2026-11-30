@@ -10,7 +10,8 @@ import type {
 	ViewStation,
 	TunnelOrderEntry,
 	TunnelSpacingEntry,
-	CornerRadiusEntry
+	CornerRadiusEntry,
+	InterchangeGroup
 } from '../types';
 
 export class TransitDatabase extends Dexie {
@@ -25,6 +26,7 @@ export class TransitDatabase extends Dexie {
 	tunnelOrders!: Table<TunnelOrderEntry, number>;
 	tunnelSpacings!: Table<TunnelSpacingEntry, number>;
 	cornerRadii!: Table<CornerRadiusEntry, number>;
+	interchangeGroups!: Table<InterchangeGroup, number>;
 
 	constructor() {
 		super('TransitDB');
@@ -54,6 +56,69 @@ export class TransitDatabase extends Dexie {
 		this.version(10).stores({
 			tunnelSpacings: '++id, projectId, viewId, tunnelKey, [projectId+viewId]'
 		});
+
+		this.version(11)
+			.stores({
+				interchangeGroups: '++id, projectId, viewId, [projectId+viewId]'
+			})
+			.upgrade(async (tx) => {
+				const stations = (await tx.table('stations').toArray()) as Station[];
+				const views = (await tx.table('views').toArray()) as View[];
+				const viewStations = (await tx.table('viewStations').toArray()) as ViewStation[];
+				const groupsTable = tx.table('interchangeGroups');
+
+				const globalByKey = new Map<string, { projectId: number; stationIds: number[] }>();
+				for (const s of stations) {
+					if (!s.id || !s.interchangeGroupId) continue;
+					const key = `${s.projectId}:${s.interchangeGroupId}`;
+					const entry = globalByKey.get(key) ?? { projectId: s.projectId, stationIds: [] };
+					entry.stationIds.push(s.id);
+					globalByKey.set(key, entry);
+				}
+				for (const g of globalByKey.values()) {
+					if (g.stationIds.length < 2) continue;
+					await groupsTable.add({
+						projectId: g.projectId,
+						style: 'narrow',
+						stationIds: g.stationIds,
+						childGroupIds: [],
+						hiddenLabelStationIds: []
+					});
+				}
+
+				const viewProjectMap = new Map<number, number>();
+				for (const v of views) {
+					if (v.id != null) viewProjectMap.set(v.id, v.projectId);
+				}
+				const viewByKey = new Map<
+					string,
+					{ projectId: number; viewId: number; stationIds: number[] }
+				>();
+				for (const vs of viewStations) {
+					if (!vs.interchangeGroupId) continue;
+					const projectId = viewProjectMap.get(vs.viewId);
+					if (projectId == null) continue;
+					const key = `${vs.viewId}:${vs.interchangeGroupId}`;
+					const entry = viewByKey.get(key) ?? {
+						projectId,
+						viewId: vs.viewId,
+						stationIds: []
+					};
+					entry.stationIds.push(vs.stationId);
+					viewByKey.set(key, entry);
+				}
+				for (const g of viewByKey.values()) {
+					if (g.stationIds.length < 2) continue;
+					await groupsTable.add({
+						projectId: g.projectId,
+						viewId: g.viewId,
+						style: 'narrow',
+						stationIds: g.stationIds,
+						childGroupIds: [],
+						hiddenLabelStationIds: []
+					});
+				}
+			});
 	}
 }
 

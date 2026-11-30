@@ -3,6 +3,8 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { StationService } from '$lib/services/StationService';
+	import { EditorService } from '$lib/services/EditorService';
+	import { findStationInterchangeGroups } from '$lib/utils/interchange-links';
 
 	import { IconButton, Tooltip, StationSelector, ModeButton, LinePicker } from '$lib/components/ui';
 
@@ -85,6 +87,12 @@
 	let selectedLineChip = $derived(
 		editorState.lines.find((l) => l.id === editorState.selectedLineId)
 	);
+
+	let anySelectedStationGrouped = $derived(
+		editorState.selectedStationIds.some(
+			(sid) => findStationInterchangeGroups(editorState.interchangeGroups, sid).length > 0
+		)
+	);
 </script>
 
 <svelte:window onkeydown={handleStationShortcut} />
@@ -141,6 +149,29 @@
 			<span class="text-xs font-medium text-primary"
 				>{editorState.selectedStationIds.length} {m.stations().toLowerCase()}</span
 			>
+			<Tooltip text={m.group_interchange()}>
+				<IconButton
+					class="shrink-0 !text-primary"
+					onclick={() =>
+						EditorService.groupStationsAsInterchange(editorState, editorState.selectedStationIds)}
+				>
+					<span class="material-symbols-outlined text-sm">link</span>
+				</IconButton>
+			</Tooltip>
+			{#if anySelectedStationGrouped}
+				<Tooltip text={m.ungroup_interchange()}>
+					<IconButton
+						class="shrink-0"
+						onclick={() =>
+							EditorService.ungroupStationsFromInterchange(
+								editorState,
+								editorState.selectedStationIds
+							)}
+					>
+						<span class="material-symbols-outlined text-sm">link_off</span>
+					</IconButton>
+				</Tooltip>
+			{/if}
 			<Tooltip text={m.deselect_station()}>
 				<IconButton
 					class="shrink-0"

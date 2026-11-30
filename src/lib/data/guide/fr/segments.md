@@ -26,8 +26,8 @@ La ligne en haut de la liste est dessinée à l'extérieur (la plus éloignée d
 Vous pouvez personnaliser l'écart entre les lignes sur chaque segment partagé :
 
 1. Sélectionnez un segment partagé (avec le panneau **Segments** ouvert)
-2. Dans le panneau droit, utilisez le curseur **Espacement des lignes** pour augmenter ou réduire la distance entre les lignes parallèles
-3. Cliquez sur <guide-btn icon="undo">Réinitialiser</guide-btn> à côté du curseur pour revenir à l'espacement par défaut
+2. Dans le panneau droit, ajustez le champ **Écartement des lignes** (glissez horizontalement ou saisissez une valeur) pour augmenter ou réduire la distance entre les lignes parallèles
+3. Cliquez sur <guide-btn icon="undo">Réinitialiser</guide-btn> à côté du champ pour revenir à l'espacement par défaut
 
 Lorsqu'une station se trouve sur un segment partagé ou près d'un coin arrondi où les lignes s'écartent, le point de la station s'élargit automatiquement en forme de pilule pour recouvrir toutes les lignes desservies.
 

@@ -21,12 +21,12 @@
 
 	function selectTunnel(key: string) {
 		editorState.selectSegment({ kind: 'tunnel', key });
-		editorState.rightTab = 'tunnel';
+		editorState.rightTab = 'segment';
 	}
 
 	function selectCorner(key: string) {
 		editorState.selectSegment({ kind: 'corner', key });
-		editorState.rightTab = 'corner';
+		editorState.rightTab = 'segment';
 	}
 
 	function toggleCollapse(lineId: number) {
@@ -101,11 +101,14 @@
 			if (!lineMatches(line.id!)) continue;
 			const path = basePaths.get(line.id!)!;
 			const items: SingleItem[] = [];
+			const seenKeys: string[] = [];
 			for (let i = 0; i < path.length - 1; i++) {
 				const u = path[i];
 				const v = path[i + 1];
 				if (u.token === v.token) continue;
 				const key = tunnelKeyOf(u, v);
+				if (seenKeys.includes(key)) continue;
+				seenKeys.push(key);
 				const tunnel = tunnelInfoMap.get(key);
 				if (tunnel && tunnel.lineIds.length >= 2) continue;
 				const label = `${endpointLabel(u)} → ${endpointLabel(v)}`;

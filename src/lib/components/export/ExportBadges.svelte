@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
 	import type { ExportData } from '$lib/utils/svg-export';
 	import type { IconShape } from '$lib/types';
-	import type { RoutePoint } from '$lib/types';
 	import {
 		stationPos,
 		stationLabelDir,
@@ -16,17 +16,26 @@
 		BADGE_SIZE,
 		BADGE_GAP
 	} from '$lib/utils/svg-export';
-	import { getLabelLayout } from '$lib/utils/schematic';
+	import { getLabelLayout, partitionLineIdsByVisibility } from '$lib/utils/schematic';
+	import type { PathVertex, Point, Tunnel } from '$lib/utils/schematic';
+	import { computeStationPill, stationLabelOrigin } from '$lib/utils/station-pill';
+	import { getLinkedStationIds } from '$lib/utils/interchange-links';
 	import { getContrastColor } from '$lib/utils/color';
-	import { DIR_CFG } from '$lib/constants/schematic';
+	import { DIR_CFG, POINT_RADIUS } from '$lib/constants/schematic';
 	import { measureText } from '$lib/utils/textMeasure';
 
 	let {
 		data,
-		isGlobal
+		isGlobal,
+		renderingData
 	}: {
 		data: ExportData;
 		isGlobal: boolean;
+		renderingData?: {
+			basePaths: Map<number, PathVertex[]>;
+			tunnels: Map<string, Tunnel>;
+			tunnelOffsets: Map<string, Map<number, Point>>;
+		};
 	} = $props();
 </script>
 
@@ -36,16 +45,12 @@
 	{@const isHidden = hiddenStations.has(station.id!)}
 	{@const pos = stationPos(station, data.viewStations, isGlobal)}
 
-	{@const servingLineIds = data.routePoints
-		.filter((rp: RoutePoint) => rp.stationId === station.id)
-		.map((rp: RoutePoint) => rp.lineId)}
-	{@const rawHiddenIds = (() => {
-		const h: number[] = [];
-		for (const lid of servingLineIds) {
-			if (hiddenLines.has(lid)) h.push(lid);
-		}
-		return h;
-	})()}
+	{@const linkedIds = getLinkedStationIds(
+		data.linkedInterchangeGroups ?? data.interchangeGroups ?? [],
+		station.id!
+	)}
+	{@const { visibleLineIds: visibleServingIds, hiddenLineIds: rawHiddenIds } =
+		partitionLineIdsByVisibility(data.routePoints, station.id!, hiddenLines, linkedIds)}
 
 	{@const excludedInterchangeIds = getHiddenInterchangeLineIdsForStation(
 		station.id!,
@@ -76,20 +81,54 @@
 		{@const anchorDy = stationAnchorDy(station, data.viewStations, isGlobal)}
 		{@const labelDir = stationLabelDir(station, data.viewStations, isGlobal)}
 
-		{@const baseLayout = getLabelLayout(labelAnchor, anchorDx, anchorDy, pos.x, pos.y)}
-		{@const titleW = measureText(station.name, 12, true) || station.name.length * 12 * 0.58}
+		{@const lineWidths = new SvelteMap(
+			data.lines
+				.filter((l) => l.id != null && l.strokeWidth != null)
+				.map((l) => [l.id!, l.strokeWidth!])
+		)}
+		{@const stationRadius = POINT_RADIUS + 2}
+		{@const pill = computeStationPill(
+			station.id!,
+			pos,
+			visibleServingIds,
+			renderingData?.basePaths ?? new Map(),
+			renderingData?.tunnelOffsets ?? new Map(),
+			data.cornerRadii,
+			stationRadius,
+			lineWidths
+		)}
+		{@const labelOrigin = stationLabelOrigin(pill, labelAnchor, stationRadius)}
+		{@const badgeOrigin = stationLabelOrigin(pill, badgeDirection, stationRadius)}
+		{@const baseLayout = getLabelLayout(
+			labelAnchor,
+			anchorDx,
+			anchorDy,
+			labelOrigin.x,
+			labelOrigin.y,
+			!!station.subtitle,
+			labelDir
+		)}
+		{@const hasSubtitle = !!station.subtitle}
+		{@const titleFontSize = hasSubtitle ? 11 : 12}
+		{@const subFontSize = 9}
+		{@const titleW =
+			measureText(station.name, titleFontSize, true) || station.name.length * titleFontSize * 0.58}
+		{@const subW = station.subtitle
+			? measureText(station.subtitle, subFontSize) || station.subtitle.length * subFontSize * 0.58
+			: 0}
 		{@const badgeDirCfg = DIR_CFG[labelDir] ?? DIR_CFG.E}
 
 		{@const layout = getBadgeLayout(
 			badgeMode,
 			badgeDirection,
-			pos.x,
-			pos.y,
+			badgeOrigin.x,
+			badgeOrigin.y,
 			labelDir,
 			baseLayout,
 			hiddenIds.length,
-			titleW,
-			badgeDirCfg.anchor
+			Math.max(titleW, subW),
+			badgeDirCfg.anchor,
+			hasSubtitle
 		)}
 
 		{#each hiddenIds as lid, i (lid)}

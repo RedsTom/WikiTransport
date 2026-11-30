@@ -25,7 +25,7 @@ You can work with multiple stations at once:
 
 - **Ctrl+click** or **Shift+click** a station to add it to (or remove it from) the selection
 - **Shift+drag** on empty canvas draws a **selection rectangle** — everything inside gets selected
-- Once multiple stations are selected, **drag any one of them** to move all selected stations together. The line in the toolbar shows a count like "3 Stations".
+- Once multiple stations are selected, **drag any one of them** to move all selected stations together (snapping to half-grid steps). Editing label direction, positioning, distances, axis alignment (X/Y), or badge settings in the right panel updates all selected stations at once.
 - Press `Delete` to remove all selected stations at once
 
 ## Station Properties
@@ -57,11 +57,23 @@ To set this up:
 
 ## Interchange Connections (Grouping Stations)
 
-To show a transfer connection between two or more nearby stations (drawn as a thin white connector line between them):
+You can group two or more nearby stations into an **Interchange** so their markers open into each other with a seamless border (both in the editor and in SVG export):
 
-1. Select two or more stations using **Ctrl+click**, **Shift+click**, or **Shift+drag**
-2. Right-click one of the selected stations and choose <guide-btn icon="link">Group as interchange</guide-btn>
-3. To remove a station from its group, right-click it and choose <guide-btn icon="link_off">Remove from interchange group</guide-btn>, or click the unlink icon in the station's right panel under **Interchange group**
+**Method 1 — Stations tab (left panel):** Open <guide-btn icon="location_on">Stations</guide-btn> and click **+** next to **Interchanges**, or click an existing interchange to edit it.
+
+**Method 2 — Station right panel:** Select a station, open the **Interchange** card, and pick another station from **Add station to group**.
+
+**Method 3 — Multi-select:** Select two or more stations with **Ctrl+click**, **Shift+click**, or **Shift+drag**, then click <guide-btn icon="link">Group as interchange</guide-btn> in the bottom toolbar or right-click one of them.
+
+### Interchange Options (Right Panel)
+
+Click a connector on the canvas or open the <guide-btn icon="hub">Interchange</guide-btn> tab on the right to customize it:
+
+- **Connector style** — choose **Tapered** (a narrower white bridge opening into each circle) or **Pill** (a full-width continuous capsule)
+- **Stations & labels** — toggle the eye icon next to each station to hide duplicate station names inside the interchange
+- **Nested interchanges** — nest one interchange inside another (for example, a pill-style metro interchange connected via a tapered bridge to a nearby tram stop)
+
+Interchanges can be customized per view and are preserved in `.wtp` exports.
 
 ## Deleting a Station
 

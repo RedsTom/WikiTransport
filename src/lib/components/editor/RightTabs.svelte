@@ -2,22 +2,40 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { Tooltip, IconButton } from '$lib/components/ui';
+	import { findStationInterchangeGroups } from '$lib/utils/interchange-links';
 
-	function toggle(tab: 'general' | 'type' | 'line' | 'station' | 'tunnel' | 'corner') {
+	function toggle(tab: 'general' | 'type' | 'line' | 'station' | 'interchange' | 'segment') {
 		if (tab === 'type' && !editorState.selectedTransitTypeId) return;
 		if (tab === 'line' && !editorState.selectedLineId) return;
 		if (tab === 'station' && !editorState.selectedStationId && !editorState.selectedAnchorId)
 			return;
-		if (tab === 'tunnel' && !editorState.selectedTunnel) return;
-		if (tab === 'corner' && !editorState.selectedCorner) return;
+		if (tab === 'interchange') {
+			if (editorState.selectedInterchangeGroupId == null) {
+				const stGroup = stationInterchangeGroup;
+				if (!stGroup?.id) return;
+				editorState.selectedInterchangeGroupId = stGroup.id;
+			}
+		}
+		if (tab === 'segment' && !hasSegment) return;
 		editorState.rightTab = editorState.rightTab === tab ? null : tab;
 	}
+
+	let stationInterchangeGroup = $derived(
+		editorState.selectedStationId != null
+			? (findStationInterchangeGroups(
+					editorState.interchangeGroups,
+					editorState.selectedStationId
+				)[0] ?? null)
+			: null
+	);
 
 	let hasType = $derived(!!editorState.selectedTransitTypeId);
 	let hasLine = $derived(!!editorState.selectedLineId);
 	let hasStation = $derived(!!editorState.selectedStationId || !!editorState.selectedAnchorId);
-	let hasTunnel = $derived(!!editorState.selectedTunnel);
-	let hasCorner = $derived(!!editorState.selectedCorner);
+	let hasInterchange = $derived(
+		!!editorState.selectedInterchangeGroup || !!stationInterchangeGroup
+	);
+	let hasSegment = $derived(!!editorState.selectedTunnel || !!editorState.selectedCorner);
 </script>
 
 <aside
@@ -66,26 +84,26 @@
 			<span class="material-symbols-outlined">location_on</span>
 		</IconButton>
 	</Tooltip>
-	<Tooltip text={m.tunnel()}>
+	<Tooltip text={m.interchange_group()}>
 		<IconButton
-			disabled={!hasTunnel}
-			onclick={() => toggle('tunnel')}
-			class={editorState.rightTab === 'tunnel'
+			disabled={!hasInterchange}
+			onclick={() => toggle('interchange')}
+			class={editorState.rightTab === 'interchange'
+				? '!bg-secondary-container !text-on-secondary-container'
+				: ''}
+		>
+			<span class="material-symbols-outlined">hub</span>
+		</IconButton>
+	</Tooltip>
+	<Tooltip text={m.tunnels()}>
+		<IconButton
+			disabled={!hasSegment}
+			onclick={() => toggle('segment')}
+			class={editorState.rightTab === 'segment'
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
 			<span class="material-symbols-outlined">linear_scale</span>
-		</IconButton>
-	</Tooltip>
-	<Tooltip text={m.corners()}>
-		<IconButton
-			disabled={!hasCorner}
-			onclick={() => toggle('corner')}
-			class={editorState.rightTab === 'corner'
-				? '!bg-secondary-container !text-on-secondary-container'
-				: ''}
-		>
-			<span class="material-symbols-outlined">trip_origin</span>
 		</IconButton>
 	</Tooltip>
 </aside>

@@ -5,11 +5,30 @@
 	import { ViewStationService } from '$lib/services/ViewStationService';
 	import { EditorService } from '$lib/services/EditorService';
 
-	import { Button, TextField, Dialog, NumberInput } from '$lib/components/ui';
+	import {
+		Button,
+		TextField,
+		Dialog,
+		NumberInput,
+		Tooltip,
+		IconButton,
+		StationSelector
+	} from '$lib/components/ui';
+	import { SNAP_SIZE } from '$lib/constants/schematic';
+	import { snapToGrid } from '$lib/utils/schematic';
 	import StationLabelControls from './properties/StationLabelControls.svelte';
 	import InterchangeBadgeControls from './properties/InterchangeBadgeControls.svelte';
 	import AnchorProperties from './properties/AnchorProperties.svelte';
-	import type { InterchangeBadgeMode, InterchangeBadgeDirection, Line } from '$lib/types';
+	import {
+		collectGroupStationIds,
+		findStationInterchangeGroups
+	} from '$lib/utils/interchange-links';
+	import type {
+		InterchangeBadgeMode,
+		InterchangeBadgeDirection,
+		InterchangeGroup,
+		Line
+	} from '$lib/types';
 
 	let stationName = $state('');
 	let stationSubtitle = $state('');
@@ -30,12 +49,27 @@
 		editorState.stations.find((s) => s.id === editorState.selectedStationId)
 	);
 
+	let isMultiStation = $derived(editorState.selectedStationIds.length > 1);
+
+	let targetStationIds = $derived(
+		editorState.selectedStationIds.length > 0
+			? editorState.selectedStationIds
+			: selectedStation?.id != null
+				? [selectedStation.id]
+				: []
+	);
+
+	let anySelectedHasSubtitle = $derived(
+		targetStationIds.some((sid) => Boolean(editorState.stationMap.get(sid)?.subtitle))
+	);
+
 	let servingLinesAtStation = $derived.by(() => {
-		if (!selectedStation?.id) return [];
+		if (targetStationIds.length === 0) return [];
+		const linkedIds = targetStationIds.flatMap((sid) => editorState.linkedStationIds(sid));
 		const lineIds = [
 			...new Set(
 				editorState.routePoints
-					.filter((rp) => rp.stationId === selectedStation!.id)
+					.filter((rp) => linkedIds.includes(rp.stationId))
 					.map((rp) => rp.lineId)
 			)
 		];
@@ -76,87 +110,72 @@
 		}
 	});
 
-	async function setInterchangeBadgeMode(mode: InterchangeBadgeMode) {
-		interchangeBadgeMode = mode;
-		if (selectedStation?.id && editorState.activeViewId !== null) {
-			await ViewStationService.setInterchangeBadgeMode(
-				editorState.activeViewId,
-				selectedStation.id,
-				mode
-			);
+	function applyViewStationsInMemory(
+		viewId: number,
+		ids: number[],
+		updates: Partial<import('$lib/types').ViewStation>
+	) {
+		const additions: import('$lib/types').ViewStation[] = [];
+		for (const sid of ids) {
 			const existing = editorState.viewStations.find(
-				(vs) => vs.viewId === editorState.activeViewId && vs.stationId === selectedStation.id
+				(vs) => vs.viewId === viewId && vs.stationId === sid
 			);
 			if (existing) {
-				existing.interchangeBadgeMode = mode;
+				Object.assign(existing, updates);
 			} else {
-				const station = editorState.stations.find((s) => s.id === selectedStation.id);
+				const station = editorState.stations.find((s) => s.id === sid);
 				if (station) {
-					editorState.viewStations = [
-						...editorState.viewStations,
-						{
-							id: undefined,
-							viewId: editorState.activeViewId,
-							stationId: station.id!,
-							schematicX: station.schematicX,
-							schematicY: station.schematicY,
-							interchangeBadgeMode: mode
-						} as import('$lib/types').ViewStation
-					];
+					additions.push({
+						id: undefined,
+						viewId,
+						stationId: sid,
+						schematicX: station.schematicX,
+						schematicY: station.schematicY,
+						...updates
+					} as import('$lib/types').ViewStation);
 				}
 			}
 		}
+		if (additions.length > 0) {
+			editorState.viewStations = [...editorState.viewStations, ...additions];
+		}
+	}
+
+	async function setInterchangeBadgeMode(mode: InterchangeBadgeMode) {
+		interchangeBadgeMode = mode;
+		if (editorState.activeViewId === null) return;
+		const viewId = editorState.activeViewId;
+		const ids = [...targetStationIds];
+		applyViewStationsInMemory(viewId, ids, { interchangeBadgeMode: mode });
+		await ViewStationService.bulkUpdateViewStations(viewId, ids, { interchangeBadgeMode: mode });
 	}
 
 	async function setInterchangeBadgeDirection(dir: InterchangeBadgeDirection) {
 		interchangeBadgeDir = dir;
-		if (selectedStation?.id && editorState.activeViewId !== null) {
-			await ViewStationService.setInterchangeBadgeDirection(
-				editorState.activeViewId,
-				selectedStation.id,
-				dir
-			);
-			const existing = editorState.viewStations.find(
-				(vs) => vs.viewId === editorState.activeViewId && vs.stationId === selectedStation.id
-			);
-			if (existing) {
-				existing.interchangeBadgeDirection = dir;
-			} else {
-				const station = editorState.stations.find((s) => s.id === selectedStation.id);
-				if (station) {
-					editorState.viewStations = [
-						...editorState.viewStations,
-						{
-							id: undefined,
-							viewId: editorState.activeViewId,
-							stationId: station.id!,
-							schematicX: station.schematicX,
-							schematicY: station.schematicY,
-							interchangeBadgeDirection: dir
-						} as import('$lib/types').ViewStation
-					];
-				}
-			}
-		}
+		if (editorState.activeViewId === null) return;
+		const viewId = editorState.activeViewId;
+		const ids = [...targetStationIds];
+		applyViewStationsInMemory(viewId, ids, { interchangeBadgeDirection: dir });
+		await ViewStationService.bulkUpdateViewStations(viewId, ids, {
+			interchangeBadgeDirection: dir
+		});
 	}
 
 	async function toggleInterchangeBadgeLine(lineId: number, hidden: boolean) {
-		if (selectedStation?.id && editorState.activeViewId !== null) {
-			await ViewStationService.toggleInterchangeLine(
-				editorState.activeViewId,
-				selectedStation.id,
-				lineId,
-				hidden
-			);
+		if (editorState.activeViewId === null) return;
+		const viewId = editorState.activeViewId;
+		const ids = [...targetStationIds];
+		for (const sid of ids) {
+			await ViewStationService.toggleInterchangeLine(viewId, sid, lineId, hidden);
 			const existing = editorState.viewStations.find(
-				(vs) => vs.viewId === editorState.activeViewId && vs.stationId === selectedStation.id
+				(vs) => vs.viewId === viewId && vs.stationId === sid
 			);
 			if (existing) {
-				let ids = existing.hiddenInterchangeLineIds ?? [];
-				if (hidden && !ids.includes(lineId)) {
-					existing.hiddenInterchangeLineIds = [...ids, lineId];
-				} else if (!hidden && ids.includes(lineId)) {
-					existing.hiddenInterchangeLineIds = ids.filter((id) => id !== lineId);
+				const hiddenIds = existing.hiddenInterchangeLineIds ?? [];
+				if (hidden && !hiddenIds.includes(lineId)) {
+					existing.hiddenInterchangeLineIds = [...hiddenIds, lineId];
+				} else if (!hidden && hiddenIds.includes(lineId)) {
+					existing.hiddenInterchangeLineIds = hiddenIds.filter((id) => id !== lineId);
 				}
 			}
 		}
@@ -165,8 +184,8 @@
 	async function updateStation(name: string) {
 		if (selectedStation?.id) {
 			try {
+				selectedStation.name = name;
 				await StationService.updateStation(selectedStation.id, { name });
-				await editorState.loadStations();
 			} catch (err) {
 				console.error('updateStation failed', err);
 			}
@@ -176,8 +195,8 @@
 	async function updateSubtitle(subtitle: string) {
 		if (selectedStation?.id) {
 			try {
+				selectedStation.subtitle = subtitle || undefined;
 				await StationService.updateStation(selectedStation.id, { subtitle: subtitle || undefined });
-				await editorState.loadStations();
 			} catch (err) {
 				console.error('updateSubtitle failed', err);
 			}
@@ -186,40 +205,22 @@
 
 	async function applyStationUpdate(
 		partialStation: Partial<import('$lib/types').Station>,
-		viewStationUpdateFn?: (viewId: number, stationId: number) => Promise<void>
+		viewUpdates?: Partial<import('$lib/types').ViewStation>
 	) {
-		const station = editorState.stations.find((s) => s.id === editorState.selectedStationId);
-		if (!station?.id) return;
-
-		const cleanVs: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(partialStation)) {
-			if (v !== undefined) cleanVs[k] = v;
-		}
+		const ids = [...targetStationIds];
+		if (ids.length === 0) return;
 
 		try {
 			if (editorState.isGlobalView) {
-				await StationService.updateStation(station.id, partialStation);
-				await editorState.loadStations();
-			} else if (editorState.activeViewId !== null && viewStationUpdateFn) {
-				await viewStationUpdateFn(editorState.activeViewId, station.id);
-				const existing = editorState.viewStations.find(
-					(vs) => vs.viewId === editorState.activeViewId && vs.stationId === station.id
-				);
-				if (existing) {
-					Object.assign(existing, cleanVs);
-				} else {
-					editorState.viewStations = [
-						...editorState.viewStations,
-						{
-							id: undefined,
-							viewId: editorState.activeViewId,
-							stationId: station.id,
-							schematicX: station.schematicX,
-							schematicY: station.schematicY,
-							...cleanVs
-						} as import('$lib/types').ViewStation
-					];
+				for (const sid of ids) {
+					const st = editorState.stations.find((s) => s.id === sid);
+					if (st) Object.assign(st, partialStation);
 				}
+				await StationService.bulkUpdateStations(ids, partialStation);
+			} else if (editorState.activeViewId !== null && viewUpdates) {
+				const viewId = editorState.activeViewId;
+				applyViewStationsInMemory(viewId, ids, viewUpdates);
+				await ViewStationService.bulkUpdateViewStations(viewId, ids, viewUpdates);
 			}
 		} catch (err) {
 			console.error('applyStationUpdate failed', err);
@@ -228,29 +229,42 @@
 
 	async function setLabelDirection(dir: string) {
 		labelDir = dir;
-		await applyStationUpdate({ labelDirection: dir }, (vid, sid) =>
-			ViewStationService.updateViewStation(vid, sid, { labelDirection: dir })
-		);
+		await applyStationUpdate({ labelDirection: dir }, { labelDirection: dir });
 	}
 
 	async function setSubtitleAlign(align: string) {
 		subtitleAlign = align;
-		await applyStationUpdate({ subtitleAlign: align || undefined }, (vid, sid) =>
-			ViewStationService.updateViewStation(vid, sid, { subtitleAlign: align || undefined })
-		);
+		const val = align || undefined;
+		await applyStationUpdate({ subtitleAlign: val }, { subtitleAlign: val });
 	}
 
 	async function setLabelAnchor(anchor: string) {
 		labelAnchor = anchor;
-		await applyStationUpdate({ labelAnchor: anchor }, (vid, sid) =>
-			ViewStationService.updateViewStation(vid, sid, { labelAnchor: anchor })
-		);
+		await applyStationUpdate({ labelAnchor: anchor }, { labelAnchor: anchor });
 	}
 
-	async function setPosition(x: number, y: number) {
-		posX = x;
-		posY = y;
-		await EditorService.updateViewStationPosition(editorState, selectedStation!.id!, x, y);
+	async function setPositionX(x: number) {
+		const snappedX = snapToGrid(x);
+		posX = snappedX;
+		const ids = [...targetStationIds];
+		for (const sid of ids) {
+			const st = editorState.stations.find((s) => s.id === sid);
+			if (!st) continue;
+			const cur = editorState.stationPosition(st);
+			await EditorService.updateViewStationPosition(editorState, sid, snappedX, cur.y);
+		}
+	}
+
+	async function setPositionY(y: number) {
+		const snappedY = snapToGrid(y);
+		posY = snappedY;
+		const ids = [...targetStationIds];
+		for (const sid of ids) {
+			const st = editorState.stations.find((s) => s.id === sid);
+			if (!st) continue;
+			const cur = editorState.stationPosition(st);
+			await EditorService.updateViewStationPosition(editorState, sid, cur.x, snappedY);
+		}
 	}
 
 	function toggleRatioLock() {
@@ -281,66 +295,90 @@
 	}
 
 	async function commitAnchorPair(dx: number, dy: number) {
-		await applyStationUpdate({ anchorDx: dx, anchorDy: dy }, (vid, sid) =>
-			ViewStationService.updateViewStation(vid, sid, { anchorDx: dx, anchorDy: dy })
-		);
+		await applyStationUpdate({ anchorDx: dx, anchorDy: dy }, { anchorDx: dx, anchorDy: dy });
 	}
 
 	async function commitAnchorDx(d: number) {
 		anchorDx = d;
-		await applyStationUpdate({ anchorDx: d }, (vid, sid) =>
-			ViewStationService.updateViewStation(vid, sid, { anchorDx: d })
-		);
+		await applyStationUpdate({ anchorDx: d }, { anchorDx: d });
 	}
 
 	async function commitAnchorDy(d: number) {
 		anchorDy = d;
-		await applyStationUpdate({ anchorDy: d }, (vid, sid) =>
-			ViewStationService.updateViewStation(vid, sid, { anchorDy: d })
-		);
+		await applyStationUpdate({ anchorDy: d }, { anchorDy: d });
 	}
 
-	let interchangeGroupId = $derived(
-		selectedStation ? editorState.stationInterchangeGroupId(selectedStation) : undefined
+	let stationInterchangeGroups = $derived<InterchangeGroup[]>(
+		selectedStation?.id != null
+			? findStationInterchangeGroups(editorState.interchangeGroups, selectedStation.id)
+			: []
 	);
 
-	async function removeInterchangeGroup() {
+	let interchangeExcludeIds = $derived.by(() => {
+		const ids: number[] = [];
+		if (selectedStation?.id != null) ids.push(selectedStation.id);
+		const primary = stationInterchangeGroups[0];
+		if (primary) {
+			for (const sid of primary.stationIds) {
+				if (!ids.includes(sid)) ids.push(sid);
+			}
+		}
+		return ids;
+	});
+
+	function groupDisplayLabel(g: InterchangeGroup): string {
+		if (g.name) return g.name;
+		const ids = g.id != null ? collectGroupStationIds(editorState.interchangeGroups, g.id) : [];
+		const names = ids
+			.map((id) => editorState.stationMap.get(id)?.name)
+			.filter((n): n is string => Boolean(n));
+		if (names.length > 0) return names.slice(0, 2).join(' / ') + (names.length > 2 ? '…' : '');
+		return m.interchange_unnamed();
+	}
+
+	async function addStationToInterchangeGroup(otherStationId: number) {
 		if (!selectedStation?.id) return;
-		if (editorState.isGlobalView) {
-			await StationService.updateStation(selectedStation.id, { interchangeGroupId: undefined });
-			delete selectedStation.interchangeGroupId;
-		} else if (editorState.activeViewId !== null) {
-			await ViewStationService.updateViewStation(editorState.activeViewId, selectedStation.id, {
-				interchangeGroupId: undefined
-			});
-			const vs = editorState.viewStations.find(
-				(v) => v.viewId === editorState.activeViewId && v.stationId === selectedStation!.id
-			);
-			if (vs) delete vs.interchangeGroupId;
+		const primary = stationInterchangeGroups[0];
+		if (primary?.id != null) {
+			await EditorService.addStationToInterchange(editorState, primary.id, otherStationId);
+		} else {
+			await EditorService.createInterchangeGroup(editorState, [selectedStation.id, otherStationId]);
 		}
 	}
 
+	async function removeFromGroup(groupId: number) {
+		if (!selectedStation?.id) return;
+		await EditorService.removeStationFromInterchange(editorState, groupId, selectedStation.id);
+	}
+
 	async function handleDeleteStation() {
-		await EditorService.deleteStation(editorState, selectedStation!.id!);
+		const ids = [...targetStationIds];
+		for (const sid of ids) {
+			await EditorService.deleteStation(editorState, sid);
+		}
 	}
 </script>
 
 {#if selectedStation}
 	<div class="flex flex-col gap-4">
-		<h3 class="text-sm font-bold tracking-wider text-primary uppercase">{m.station()}</h3>
+		<h3 class="text-sm font-bold tracking-wider text-primary uppercase">
+			{isMultiStation ? `${editorState.selectedStationIds.length} ${m.stations()}` : m.station()}
+		</h3>
 
-		<div class="flex flex-col gap-3 rounded-lg bg-surface-variant/40 p-3">
-			<TextField
-				label={m.name()}
-				bind:value={stationName}
-				onchange={() => updateStation(stationName)}
-			/>
-			<TextField
-				label={m.subtitle()}
-				bind:value={stationSubtitle}
-				onchange={() => updateSubtitle(stationSubtitle)}
-			/>
-		</div>
+		{#if !isMultiStation}
+			<div class="flex flex-col gap-3 rounded-lg bg-surface-variant/40 p-3">
+				<TextField
+					label={m.name()}
+					bind:value={stationName}
+					onchange={() => updateStation(stationName)}
+				/>
+				<TextField
+					label={m.subtitle()}
+					bind:value={stationSubtitle}
+					onchange={() => updateSubtitle(stationSubtitle)}
+				/>
+			</div>
+		{/if}
 
 		<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
 			<div class="flex items-center justify-between text-sm text-on-surface-variant">
@@ -349,42 +387,100 @@
 			<div class="flex gap-2">
 				<NumberInput
 					label="X"
+					step={SNAP_SIZE}
 					bind:value={posX}
-					onchange={() => setPosition(posX, posY)}
+					onchange={() => setPositionX(posX)}
 					class="flex-1"
 				/>
 				<NumberInput
 					label="Y"
+					step={SNAP_SIZE}
 					bind:value={posY}
-					onchange={() => setPosition(posX, posY)}
+					onchange={() => setPositionY(posY)}
 					class="flex-1"
 				/>
 			</div>
 		</div>
 
-		{#if interchangeGroupId}
+		{#if isMultiStation}
 			<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
 				<div class="flex items-center justify-between text-sm text-on-surface-variant">
 					<span class="flex items-center gap-1">
-						<span class="material-symbols-outlined text-base">link</span>
+						<span class="material-symbols-outlined text-base">hub</span>
 						{m.interchange_group()}
 					</span>
-					<button
-						class="material-symbols-outlined cursor-pointer text-base text-on-surface-variant hover:text-error"
-						onclick={removeInterchangeGroup}
-						aria-label={m.ungroup_interchange()}
-					>
-						link_off
-					</button>
+					<Tooltip text={m.view_specific_property()}>
+						<span class="material-symbols-outlined text-xs text-outline">tune</span>
+					</Tooltip>
 				</div>
-				<span class="font-mono text-xs break-all text-on-surface-variant/60">
-					{interchangeGroupId.slice(0, 8)}…
-				</span>
+				<Button
+					variant="outlined"
+					onclick={() =>
+						EditorService.groupStationsAsInterchange(editorState, editorState.selectedStationIds)}
+				>
+					<span class="material-symbols-outlined text-base">link</span>
+					{m.group_interchange()}
+				</Button>
+			</div>
+		{:else}
+			<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
+				<div class="flex items-center justify-between text-sm text-on-surface-variant">
+					<span class="flex items-center gap-1">
+						<span class="material-symbols-outlined text-base">hub</span>
+						{m.interchange_group()}
+					</span>
+					<Tooltip text={m.view_specific_property()}>
+						<span class="material-symbols-outlined text-xs text-outline">tune</span>
+					</Tooltip>
+				</div>
+
+				{#if stationInterchangeGroups.length > 0}
+					<div class="flex flex-col gap-1">
+						{#each stationInterchangeGroups as g (g.id)}
+							<div
+								class="flex items-center justify-between gap-1.5 rounded bg-surface-variant/60 px-2 py-1 text-sm"
+							>
+								<button
+									type="button"
+									class="flex-1 truncate text-left font-medium transition-colors hover:text-primary"
+									onclick={() => editorState.selectInterchangeGroup(g.id!)}
+								>
+									{groupDisplayLabel(g)}
+								</button>
+								<Tooltip text={m.interchange_open()}>
+									<IconButton
+										class="!h-6 !w-6 shrink-0"
+										onclick={() => editorState.selectInterchangeGroup(g.id!)}
+									>
+										<span class="material-symbols-outlined text-sm">chevron_right</span>
+									</IconButton>
+								</Tooltip>
+								{#if g.stationIds.includes(selectedStation.id!)}
+									<Tooltip text={m.interchange_remove_station()}>
+										<IconButton class="!h-6 !w-6 shrink-0" onclick={() => removeFromGroup(g.id!)}>
+											<span class="material-symbols-outlined text-sm">close</span>
+										</IconButton>
+									</Tooltip>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{:else}
+					<p class="text-xs text-on-surface-variant/70">{m.interchange_empty()}</p>
+				{/if}
+
+				<StationSelector
+					label={m.interchange_add_station()}
+					excludeIds={interchangeExcludeIds}
+					onSelect={addStationToInterchangeGroup}
+					includeIcon={true}
+					class="w-full"
+				/>
 			</div>
 		{/if}
 
 		<StationLabelControls
-			subtitle={stationSubtitle}
+			subtitle={isMultiStation ? (anySelectedHasSubtitle ? '1' : '') : stationSubtitle}
 			{subtitleAlign}
 			{labelDir}
 			{labelAnchor}

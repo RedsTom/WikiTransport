@@ -14,6 +14,7 @@
 	import { TunnelOrderService } from '$lib/services/TunnelOrderService';
 	import { TunnelSpacingService } from '$lib/services/TunnelSpacingService';
 	import { CornerRadiusService } from '$lib/services/CornerRadiusService';
+	import { InterchangeGroupService } from '$lib/services/InterchangeGroupService';
 	import { CircularProgress, IconButton, Button } from '$lib/components/ui';
 	import { generateExportSvg, buildExportSvgForPreview } from '$lib/utils/svg-export';
 	import { stationPos } from '$lib/utils/svg-export';
@@ -226,6 +227,8 @@
 			const tunnelOrder: Record<string, number[]> = {};
 			const tunnelSpacings: Record<string, number> = {};
 			const cornerRadii: Record<string, number> = {};
+			let interchangeGroups: import('$lib/types').InterchangeGroup[] = [];
+			let linkedInterchangeGroups: import('$lib/types').InterchangeGroup[] = [];
 			if (isGlobal || activeView) {
 				const orderRows =
 					tunnelScopeViewId != null
@@ -251,6 +254,18 @@
 					if (!universe.cornerKeys.has(e.cornerKey)) continue;
 					cornerRadii[e.cornerKey] = e.radius;
 				}
+				const globalGroups = await InterchangeGroupService.getGlobal(project.id!);
+				if (tunnelScopeViewId != null) {
+					const viewGroups = await InterchangeGroupService.getForView(
+						project.id!,
+						tunnelScopeViewId
+					);
+					interchangeGroups = viewGroups.length > 0 ? viewGroups : globalGroups;
+					linkedInterchangeGroups = [...globalGroups, ...viewGroups];
+				} else {
+					interchangeGroups = globalGroups;
+					linkedInterchangeGroups = globalGroups;
+				}
 			}
 
 			exportData = {
@@ -265,7 +280,9 @@
 				hiddenStationIds,
 				tunnelOrder,
 				tunnelSpacings,
-				cornerRadii
+				cornerRadii,
+				interchangeGroups,
+				linkedInterchangeGroups
 			};
 
 			isLoading = false;

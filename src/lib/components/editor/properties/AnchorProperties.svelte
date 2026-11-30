@@ -4,7 +4,8 @@
 	import { EditorService } from '$lib/services/EditorService';
 
 	import { Button, NumberInput, Dialog } from '$lib/components/ui';
-	import { GRID_SIZE } from '$lib/constants/schematic';
+	import { SNAP_SIZE } from '$lib/constants/schematic';
+	import { snapToGrid } from '$lib/utils/schematic';
 
 	let anchorPosX = $state(0);
 	let anchorPosY = $state(0);
@@ -25,24 +26,46 @@
 		}
 	});
 
-	async function setAnchorPosition(x: number, y: number) {
-		const snappedX = Math.round(x / GRID_SIZE) * GRID_SIZE;
-		const snappedY = Math.round(y / GRID_SIZE) * GRID_SIZE;
+	let targetAnchorIds = $derived(
+		editorState.selectedAnchorIds.length > 0
+			? editorState.selectedAnchorIds
+			: selectedAnchor?.id != null
+				? [selectedAnchor.id]
+				: []
+	);
+
+	async function setAnchorPositionX(x: number) {
+		const snappedX = snapToGrid(x);
 		anchorPosX = snappedX;
+		for (const aid of targetAnchorIds) {
+			const ap = editorState.anchorPoints.find((a) => a.id === aid);
+			if (!ap) continue;
+			await EditorService.updateAnchorPosition(editorState, aid, snappedX, ap.schematicY);
+		}
+	}
+
+	async function setAnchorPositionY(y: number) {
+		const snappedY = snapToGrid(y);
 		anchorPosY = snappedY;
-		if (selectedAnchor?.id) {
-			await EditorService.updateAnchorPosition(editorState, selectedAnchor.id, snappedX, snappedY);
+		for (const aid of targetAnchorIds) {
+			const ap = editorState.anchorPoints.find((a) => a.id === aid);
+			if (!ap) continue;
+			await EditorService.updateAnchorPosition(editorState, aid, ap.schematicX, snappedY);
 		}
 	}
 
 	async function handleDeleteAnchor() {
-		await EditorService.deleteAnchor(editorState, selectedAnchor!.id!);
+		const ids = [...targetAnchorIds];
+		for (const aid of ids) {
+			await EditorService.deleteAnchor(editorState, aid);
+		}
 	}
 </script>
 
 <div class="flex flex-col gap-4">
 	<h3 class="flex items-center gap-2 text-sm font-bold tracking-wider text-primary uppercase">
-		<span class="material-symbols-outlined text-base">anchor</span>{m.anchor()}
+		<span class="material-symbols-outlined text-base">anchor</span>
+		{targetAnchorIds.length > 1 ? `${targetAnchorIds.length} ${m.anchors()}` : m.anchor()}
 	</h3>
 
 	<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
@@ -50,14 +73,16 @@
 		<div class="flex gap-2">
 			<NumberInput
 				label="X"
+				step={SNAP_SIZE}
 				bind:value={anchorPosX}
-				onchange={() => setAnchorPosition(anchorPosX, anchorPosY)}
+				onchange={() => setAnchorPositionX(anchorPosX)}
 				class="flex-1"
 			/>
 			<NumberInput
 				label="Y"
+				step={SNAP_SIZE}
 				bind:value={anchorPosY}
-				onchange={() => setAnchorPosition(anchorPosX, anchorPosY)}
+				onchange={() => setAnchorPositionY(anchorPosY)}
 				class="flex-1"
 			/>
 		</div>

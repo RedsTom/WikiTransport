@@ -21,7 +21,7 @@
 	{@const isHidden = line.id == null || hiddenLineIds.has(line.id)}
 	{#if !isHidden}
 		{@const basePath = renderingData.basePaths.get(line.id!) ?? []}
-		{@const { offsetPath, roundAt } = getOffsetPath(
+		{@const { offsetPath, roundAt, offsetTransitions } = getOffsetPath(
 			basePath,
 			line.id!,
 			renderingData.tunnelOffsets,
@@ -30,7 +30,7 @@
 		{#if offsetPath.length > 1}
 			{@const dashAttr = scaleDashPattern(line.dashPattern, line.strokeWidth ?? LINE_WIDTH)}
 			<path
-				d={createPathFromPoints(offsetPath, roundAt)}
+				d={createPathFromPoints(offsetPath, roundAt, offsetTransitions)}
 				fill="none"
 				stroke={line.color}
 				stroke-width={line.strokeWidth ?? LINE_WIDTH}

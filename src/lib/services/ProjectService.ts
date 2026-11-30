@@ -49,7 +49,8 @@ export class ProjectService {
 				db.viewStations,
 				db.tunnelOrders,
 				db.tunnelSpacings,
-				db.cornerRadii
+				db.cornerRadii,
+				db.interchangeGroups
 			],
 			async () => {
 				const lineKeys = await db.lines.where({ projectId: id }).primaryKeys();
@@ -61,6 +62,7 @@ export class ProjectService {
 				await db.tunnelOrders.where({ projectId: id }).delete();
 				await db.tunnelSpacings.where({ projectId: id }).delete();
 				await db.cornerRadii.where({ projectId: id }).delete();
+				await db.interchangeGroups.where({ projectId: id }).delete();
 				await db.lines.where({ projectId: id }).delete();
 				await db.transitTypes.where({ projectId: id }).delete();
 				await db.stations.where({ projectId: id }).delete();

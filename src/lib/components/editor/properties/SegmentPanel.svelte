@@ -129,16 +129,16 @@
 			</p>
 		</div>
 
-		<h4
-			class="flex items-center justify-between text-xs font-bold tracking-wider text-on-surface-variant uppercase"
-		>
-			{m.tunnel_arrangement()}
-			<Tooltip text={m.view_specific_property()}>
-				<span class="material-symbols-outlined text-xs text-outline">tune</span>
-			</Tooltip>
-		</h4>
+		{#if dndItems.length >= 2}
+			<h4
+				class="flex items-center justify-between text-xs font-bold tracking-wider text-on-surface-variant uppercase"
+			>
+				{m.tunnel_arrangement()}
+				<Tooltip text={m.view_specific_property()}>
+					<span class="material-symbols-outlined text-xs text-outline">tune</span>
+				</Tooltip>
+			</h4>
 
-		{#if dndItems.length > 0}
 			<div
 				use:dragHandleZone={{
 					items: dndItems,
@@ -195,6 +195,18 @@
 						>
 					</IconButton>
 				</Tooltip>
+			</div>
+		{:else if dndItems.length === 1}
+			{@const line = editorState.lineMap.get(dndItems[0].lineId)}
+			<div class="rounded-md bg-surface-variant/60 p-3">
+				<p class="text-xs text-on-surface-variant">{m.line()}</p>
+				<div class="flex items-center gap-2 text-sm">
+					<span
+						class="block h-3 w-3 shrink-0 rounded-full"
+						style="background:{line?.color ?? '#888'}"
+					></span>
+					<span>{line?.name ?? m.no_line_selected()}</span>
+				</div>
 			</div>
 		{:else}
 			<p class="text-sm text-on-surface-variant">{m.nothing_matches()}</p>

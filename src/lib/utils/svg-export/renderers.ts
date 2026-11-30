@@ -124,11 +124,13 @@ export function getInterchangeHiddenLineIds(data: ExportData): Set<number> {
 	const visibleLineIds = new Set(
 		data.lines.filter((l) => l.id && !hiddenLineIds.has(l.id)).map((l) => l.id!)
 	);
+	const linkedGroups = data.linkedInterchangeGroups ?? data.interchangeGroups ?? [];
 	const result = new Set<number>();
 	for (const rp of data.routePoints) {
 		if (!hiddenLineIds.has(rp.lineId)) continue;
+		const linkedIds = new Set(getLinkedStationIds(linkedGroups, rp.stationId));
 		const hasVisible = data.routePoints.some(
-			(orp) => orp.stationId === rp.stationId && visibleLineIds.has(orp.lineId)
+			(orp) => linkedIds.has(orp.stationId) && visibleLineIds.has(orp.lineId)
 		);
 		if (hasVisible) result.add(rp.lineId);
 	}
@@ -140,6 +142,7 @@ export function getTransitType(line: Line, data: ExportData): TransitType | unde
 }
 
 import { buildTunnels, computeLineOffsets } from '$lib/utils/schematic';
+import { getLinkedStationIds } from '$lib/utils/interchange-links';
 import type { PathVertex, Point } from '$lib/utils/schematic';
 
 export function buildRenderingData(

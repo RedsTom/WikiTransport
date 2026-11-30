@@ -13,7 +13,13 @@ export {
 export type { Point } from './geometry';
 export { buildTunnels, computeSegmentUniverse } from './schematic-paths';
 export type { Tunnel } from './schematic-paths';
-export { computeLineOffsets, getOffsetPath, createPathFromPoints } from './schematic-offsets';
+export {
+	computeLineOffsets,
+	cornerTangentLength,
+	getOffsetPath,
+	createPathFromPoints
+} from './schematic-offsets';
+export type { OffsetTransition } from './schematic-offsets';
 export {
 	cornerKeyOf,
 	coordKey,

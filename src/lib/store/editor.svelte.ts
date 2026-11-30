@@ -9,14 +9,16 @@ import type {
 	ViewStation,
 	InterchangeBadgeMode,
 	InterchangeBadgeDirection,
+	InterchangeGroup,
 	CornerPointInfo,
 	SegmentRef,
 	TunnelInfo
 } from '../types';
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { LineService } from '../services/LineService';
 import { buildTunnels, computeLineOffsets, computeSegmentUniverse } from '$lib/utils/schematic';
 import { isCornerVertex } from '$lib/utils/tunnel-identity';
+import { getLinkedStationIds } from '$lib/utils/interchange-links';
 import { StationService } from '../services/StationService';
 import { TransitTypeService } from '../services/TransitTypeService';
 import { AnchorPointService } from '../services/AnchorPointService';
@@ -24,6 +26,7 @@ import { ViewService } from '../services/ViewService';
 import { TunnelOrderService } from '../services/TunnelOrderService';
 import { TunnelSpacingService } from '../services/TunnelSpacingService';
 import { CornerRadiusService } from '../services/CornerRadiusService';
+import { InterchangeGroupService } from '../services/InterchangeGroupService';
 
 export class EditorState {
 	project = $state<Project | null>(null);
@@ -34,6 +37,8 @@ export class EditorState {
 	anchorPoints = $state<AnchorPoint[]>([]);
 	views = $state<View[]>([]);
 	viewStations = $state<ViewStation[]>([]);
+	interchangeGroups = $state<InterchangeGroup[]>([]);
+	globalInterchangeGroups = $state<InterchangeGroup[]>([]);
 	activeViewId = $state<number | null>(null);
 	currentViewBox = $state({ x: 0, y: 0, width: 1000, height: 1000 });
 	viewBoxRecords = $state<Record<string, { x: number; y: number; width: number; height: number }>>(
@@ -42,7 +47,9 @@ export class EditorState {
 	isSwitchingView = $state(false);
 
 	leftTab = $state<'overview' | 'types' | 'stations' | 'tunnels' | 'guide' | null>(null);
-	rightTab = $state<'general' | 'type' | 'line' | 'station' | 'tunnel' | 'corner' | null>(null);
+	rightTab = $state<'general' | 'type' | 'line' | 'station' | 'interchange' | 'segment' | null>(
+		null
+	);
 
 	selectedTransitTypeId = $state<number | null>(null);
 	selectedLineId = $state<number | null>(null);
@@ -50,6 +57,7 @@ export class EditorState {
 	selectedStationIds = $state<number[]>([]);
 	selectedAnchorId = $state<number | null>(null);
 	selectedAnchorIds = $state<number[]>([]);
+	selectedInterchangeGroupId = $state<number | null>(null);
 	selectedSegment = $state<SegmentRef | null>(null);
 	hovered = $state<SegmentRef | null>(null);
 	hoveredAnchorId = $state<number | null>(null);
@@ -72,7 +80,66 @@ export class EditorState {
 
 	selectSegment(ref: SegmentRef | null) {
 		this.clearSelection();
+		this.selectedInterchangeGroupId = null;
 		this.selectedSegment = ref;
+	}
+
+	selectInterchangeGroup(groupId: number | null) {
+		this.clearSelection();
+		this.selectedSegment = null;
+		this.selectedInterchangeGroupId = groupId;
+		if (groupId != null) {
+			this.rightTab = 'interchange';
+		}
+	}
+
+	interchangeGroupMap = $derived.by(() => {
+		const map = new SvelteMap<number, InterchangeGroup>();
+		for (const g of this.interchangeGroups) {
+			if (g.id != null) map.set(g.id, g);
+		}
+		return map;
+	});
+
+	get selectedInterchangeGroup(): InterchangeGroup | null {
+		if (this.selectedInterchangeGroupId == null) return null;
+		return this.interchangeGroupMap.get(this.selectedInterchangeGroupId) ?? null;
+	}
+
+	effectiveInterchangeGroups = $derived.by(() =>
+		this.isGlobalView || this.interchangeGroups.length > 0
+			? this.interchangeGroups
+			: this.globalInterchangeGroups
+	);
+
+	linkedInterchangeGroups = $derived.by(() =>
+		this.isGlobalView
+			? this.interchangeGroups
+			: [...this.globalInterchangeGroups, ...this.interchangeGroups]
+	);
+
+	linkedStationIds(stationId: number): number[] {
+		return getLinkedStationIds(this.linkedInterchangeGroups, stationId);
+	}
+
+	async loadInterchangeGroups() {
+		if (!this.project?.id) return;
+		const projectId = this.project.id;
+		const viewId = this.isGlobalView ? undefined : (this.activeViewId ?? undefined);
+		const globals = await InterchangeGroupService.getGlobal(projectId);
+		this.globalInterchangeGroups = globals;
+		if (!this.isGlobalView && viewId == null) {
+			this.interchangeGroups = [];
+			return;
+		}
+		this.interchangeGroups =
+			viewId != null ? await InterchangeGroupService.getForView(projectId, viewId) : globals;
+		if (
+			this.selectedInterchangeGroupId != null &&
+			!this.interchangeGroups.some((g) => g.id === this.selectedInterchangeGroupId)
+		) {
+			this.selectedInterchangeGroupId = null;
+		}
 	}
 
 	setHovered(ref: SegmentRef | null) {
@@ -505,7 +572,12 @@ export class EditorState {
 	}
 
 	stationInterchangeGroupId(station: Station): string | undefined {
-		return this._stationViewValue<string | undefined>(station, 'interchangeGroupId', undefined);
+		const raw = this._stationViewValue<string | undefined>(
+			station,
+			'interchangeGroupId',
+			undefined
+		);
+		return raw || undefined;
 	}
 
 	private _stationViewValue<T>(
@@ -637,6 +709,8 @@ export class EditorState {
 		this.anchorPoints = [];
 		this.views = [];
 		this.viewStations = [];
+		this.interchangeGroups = [];
+		this.globalInterchangeGroups = [];
 		this.activeViewId = null;
 		this.leftTab = null;
 		this.rightTab = null;
@@ -646,6 +720,7 @@ export class EditorState {
 		this.selectedStationIds = [];
 		this.selectedAnchorId = null;
 		this.selectedAnchorIds = [];
+		this.selectedInterchangeGroupId = null;
 		this.selectedSegment = null;
 		this.hovered = null;
 		this.tunnelOrderCache = {};

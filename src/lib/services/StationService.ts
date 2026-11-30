@@ -29,6 +29,15 @@ export class StationService {
 		return await db.stations.update(id, changes);
 	}
 
+	static async bulkUpdateStations(ids: number[], changes: Partial<Station>): Promise<void> {
+		if (ids.length === 0) return;
+		await db.transaction('rw', db.stations, async () => {
+			for (const id of ids) {
+				await db.stations.update(id, changes);
+			}
+		});
+	}
+
 	static async deleteStation(id: number): Promise<void> {
 		await db.transaction('rw', db.stations, db.routePoints, async () => {
 			await db.routePoints.where({ stationId: id }).delete();

@@ -1,4 +1,5 @@
 export const GRID_SIZE = 40;
+export const SNAP_SIZE = GRID_SIZE / 2;
 export const POINT_RADIUS = 8;
 export const LINE_WIDTH = 6;
 export const LINE_SPACING = 12;
