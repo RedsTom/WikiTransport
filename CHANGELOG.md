@@ -1,22 +1,20 @@
 # Changelog
 
-## 0.16.0-beta (2026-11-29)
+## 0.16.0-beta (2026-11-30)
 
-**EN:** Segment selection & corner rounding overhaul
+**EN:** Segments, interchanges & schematic overhaul
 
-- Clicking a shared segment now selects it when the Segments panel is open — otherwise normal line/station selection applies
-- Corner radius now applies consistently to all corners of a line
-- Line reordering in a shared segment updates all shared segments between those lines
-- Segment and corner settings persist across station and anchor drags
-- Settings reset cleanly for existing projects
+- Entity-based segment & corner overhaul with canvas selection, per-segment line spacing, concentric arcs, consistent corner radii, collinear offset continuity, and merged Segments/Corners right tab
+- Hierarchical station interchanges with open two-pass connectors (tapered/pill), nesting, per-station label visibility toggles, cross-view transfer badge propagation, and `.wtp` persistence
+- Line-width-aware station markers centered on exact line intersections, automatic label distance adjustment, centered title/subtitle alignment, and symmetric stacked badge spacing
+- Stroke width control in line properties, fixed dashed/dotted patterns, half-grid snapping everywhere, bulk multi-station property editing, and fixed non-global view dragging
 
-**FR:** Refonte : sélection des segments et arrondi des coins
+**FR:** Refonte : segments, correspondances et tracé schématique
 
-- Le clic sur un segment partagé le sélectionne désormais quand le panneau Segments est ouvert — sinon la sélection normale de ligne/station s'applique
-- Le rayon d'arrondi s'applique maintenant de façon cohérente à tous les coins d'une ligne
-- Le réordonnancement des lignes dans un segment partagé met à jour tous les segments partagés entre ces lignes
-- Les paramètres de segments et de coins persistent lors des déplacements de stations et d'ancres
-- Réinitialisation propre des paramètres pour les projets existants
+- Refonte des segments et coins avec identité stable par entité, sélection sur le canevas, espacement personnalisable par segment, arcs concentriques, rayon d'arrondi constant, continuité colinéaire et onglet droit Segments/Coins fusionné
+- Correspondances hiérarchiques avec connecteurs ouverts en deux passes (affiné/pilule), imbrication, masquage individuel des noms de stations, propagation des badges entre vues et persistance `.wtp`
+- Marqueurs de station adaptés à l'épaisseur des traits et centrés sur les intersections exactes, ajustement automatique de la distance des textes, centrage titre/sous-titre et espacement symétrique des badges empilés
+- Contrôle d'épaisseur des lignes, correction des pointillés/tirets, aimantation demi-carreau partout, édition groupée des propriétés multi-stations et correction du drag en vue non-globale
 
 ## 0.15.2-beta (2026-05-17)
 
