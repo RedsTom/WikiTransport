@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom';
 	import { tick, type Snippet } from 'svelte';
 
@@ -57,27 +58,27 @@
 			: []
 	);
 
+	function virtualAnchor() {
+		return {
+			getBoundingClientRect: () => ({
+				width: 0,
+				height: 0,
+				x,
+				y,
+				top: y,
+				left: x,
+				right: x,
+				bottom: y
+			})
+		} as Element;
+	}
+
 	function reposition() {
 		if (!menuEl) return;
-		computePosition(
-			{
-				getBoundingClientRect: () => ({
-					width: 0,
-					height: 0,
-					x: x,
-					y: y,
-					top: y,
-					left: x,
-					right: x,
-					bottom: y
-				})
-			} as Element,
-			menuEl,
-			{
-				placement: 'right-start',
-				middleware: [flip(), shift({ padding: 8 }), offset(4)]
-			}
-		).then(({ x: fx, y: fy }) => {
+		computePosition(virtualAnchor(), menuEl, {
+			placement: 'right-start',
+			middleware: [flip(), shift({ padding: 8 }), offset(4)]
+		}).then(({ x: fx, y: fy }) => {
 			menuEl!.style.left = `${fx}px`;
 			menuEl!.style.top = `${fy}px`;
 		});
@@ -87,22 +88,7 @@
 		if (open && menuEl) {
 			reposition();
 			cleanup?.();
-			cleanup = autoUpdate(
-				{
-					getBoundingClientRect: () => ({
-						width: 0,
-						height: 0,
-						x: x,
-						y: y,
-						top: y,
-						left: x,
-						right: x,
-						bottom: y
-					})
-				} as Element,
-				menuEl,
-				reposition
-			);
+			cleanup = autoUpdate(virtualAnchor(), menuEl, reposition);
 			focusIndex = -1;
 			activeSubmenu = null;
 			cancelClose();
@@ -261,7 +247,7 @@
 									<input
 										type="text"
 										class="m3-menu__search-input"
-										placeholder="Search lines…"
+										placeholder={m.search_lines()}
 										bind:value={submenuSearch}
 										onclick={(e) => e.stopPropagation()}
 										onkeydown={(e) => {
@@ -339,7 +325,6 @@
 			transform: scale(1);
 		}
 	}
-
 	.context-menu__item {
 		display: flex;
 		align-items: center;
@@ -354,46 +339,39 @@
 		transition: background 0.1s;
 		user-select: none;
 	}
-
 	.context-menu__item:hover,
 	.context-menu__item--focused {
 		background: var(--color-surface-variant, #e0e0e0);
 		outline: none;
 	}
-
 	.context-menu__item--disabled {
 		opacity: 0.38;
 		cursor: default;
 		pointer-events: none;
 	}
-
 	.context-menu__item-content {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		min-width: 0;
 	}
-
 	.context-menu__icon {
 		font-size: 1.125rem;
 		width: 1.125rem;
 		height: 1.125rem;
 		flex-shrink: 0;
 	}
-
 	.context-menu__label {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-
 	.context-menu__chevron {
 		font-size: 1rem;
 		margin-left: auto;
 		flex-shrink: 0;
 		opacity: 0.6;
 	}
-
 	.context-menu__separator {
 		height: 1px;
 		margin: 4px 12px;

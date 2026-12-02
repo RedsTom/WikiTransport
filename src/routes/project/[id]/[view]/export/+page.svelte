@@ -4,21 +4,9 @@
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages.js';
 	import { onMount, onDestroy } from 'svelte';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { LineService } from '$lib/services/LineService';
-	import { StationService } from '$lib/services/StationService';
-	import { TransitTypeService } from '$lib/services/TransitTypeService';
-	import { AnchorPointService } from '$lib/services/AnchorPointService';
-	import { ViewService } from '$lib/services/ViewService';
-	import { ViewStationService } from '$lib/services/ViewStationService';
-	import { TunnelOrderService } from '$lib/services/TunnelOrderService';
-	import { TunnelSpacingService } from '$lib/services/TunnelSpacingService';
-	import { CornerRadiusService } from '$lib/services/CornerRadiusService';
-	import { InterchangeGroupService } from '$lib/services/InterchangeGroupService';
+	import { ExportDataService } from '$lib/services/ExportDataService';
 	import { CircularProgress, IconButton, Button } from '$lib/components/ui';
 	import { generateExportSvg, buildExportSvgForPreview } from '$lib/utils/svg-export';
-	import { stationPos } from '$lib/utils/svg-export';
-	import { computeSegmentUniverse } from '$lib/utils/schematic';
 	import type { ExportData, ExportOptions } from '$lib/utils/svg-export';
 	import type { View } from '$lib/types';
 
@@ -153,138 +141,14 @@
 
 	async function loadData() {
 		try {
-			const project = await ProjectService.getProject(projectId);
-			if (!project) {
+			const res = await ExportDataService.loadForExport(projectId, viewParam);
+			if (!res) {
 				error = m.export_error();
 				isLoading = false;
 				return;
 			}
-
-			const lines = await LineService.getLines(project.id!);
-			const stations = await StationService.getStations(project.id!);
-			const transitTypes = await TransitTypeService.getTypes(project.id!);
-
-			const routePoints: import('$lib/types').RoutePoint[] = [];
-			for (const line of lines) {
-				if (line.id != null) {
-					const pts = await StationService.getRoutePointsForLine(line.id);
-					routePoints.push(...pts);
-				}
-			}
-
-			const anchorPoints: import('$lib/types').AnchorPoint[] = [];
-
-			let activeView: View | null = null;
-			let hiddenLineIds: number[] = [];
-			let explicitHiddenStationIds: number[] = [];
-			let viewStations: import('$lib/types').ViewStation[] = [];
-
-			if (isGlobal) {
-				for (const line of lines) {
-					if (line.id != null) {
-						const anchors = await AnchorPointService.getForLine(line.id, undefined);
-						anchorPoints.push(...anchors);
-					}
-				}
-			} else {
-				const views = await ViewService.getForProject(project.id!);
-				const vId = Number(viewParam);
-				activeView = views.find((v) => v.id === vId) ?? null;
-				if (activeView) {
-					hiddenLineIds = activeView.hiddenLineIds ?? [];
-					explicitHiddenStationIds = activeView.hiddenStationIds ?? [];
-					viewStations = await ViewStationService.getForView(activeView.id!);
-					for (const line of lines) {
-						if (line.id != null) {
-							const anchors = await AnchorPointService.getForLine(line.id, activeView.id!);
-							anchorPoints.push(...anchors);
-						}
-					}
-				}
-				viewObj = activeView;
-			}
-
-			const hiddenLineSet = new Set(hiddenLineIds);
-			const hiddenStationIds: number[] = [...explicitHiddenStationIds];
-			for (const st of stations) {
-				if (!st.id) continue;
-				if (explicitHiddenStationIds.includes(st.id)) continue;
-				const servingLineIds = routePoints
-					.filter((rp) => rp.stationId === st.id)
-					.map((rp) => rp.lineId);
-				if (servingLineIds.length > 0 && servingLineIds.every((lid) => hiddenLineSet.has(lid))) {
-					hiddenStationIds.push(st.id);
-				}
-			}
-
-			const tunnelScopeViewId = isGlobal ? undefined : (activeView?.id ?? undefined);
-			const positionOf = (id: number) => {
-				const s = stations.find((st) => st.id === id);
-				return s ? stationPos(s, viewStations, isGlobal) : null;
-			};
-			const universe = computeSegmentUniverse(lines, routePoints, anchorPoints, positionOf);
-			const liveLineIds = new Set(lines.map((l) => l.id).filter((id): id is number => id != null));
-			const tunnelOrder: Record<string, number[]> = {};
-			const tunnelSpacings: Record<string, number> = {};
-			const cornerRadii: Record<string, number> = {};
-			let interchangeGroups: import('$lib/types').InterchangeGroup[] = [];
-			let linkedInterchangeGroups: import('$lib/types').InterchangeGroup[] = [];
-			if (isGlobal || activeView) {
-				const orderRows =
-					tunnelScopeViewId != null
-						? await TunnelOrderService.getForView(project.id!, tunnelScopeViewId)
-						: await TunnelOrderService.getGlobal(project.id!);
-				for (const e of orderRows) {
-					if (!universe.tunnelKeys.has(e.tunnelKey)) continue;
-					tunnelOrder[e.tunnelKey] = e.lineIds.filter((id) => liveLineIds.has(id));
-				}
-				const spacingRows =
-					tunnelScopeViewId != null
-						? await TunnelSpacingService.getForView(project.id!, tunnelScopeViewId)
-						: await TunnelSpacingService.getGlobal(project.id!);
-				for (const e of spacingRows) {
-					if (!universe.tunnelKeys.has(e.tunnelKey)) continue;
-					tunnelSpacings[e.tunnelKey] = e.spacing;
-				}
-				const radiusRows =
-					tunnelScopeViewId != null
-						? await CornerRadiusService.getForView(project.id!, tunnelScopeViewId)
-						: await CornerRadiusService.getGlobal(project.id!);
-				for (const e of radiusRows) {
-					if (!universe.cornerKeys.has(e.cornerKey)) continue;
-					cornerRadii[e.cornerKey] = e.radius;
-				}
-				const globalGroups = await InterchangeGroupService.getGlobal(project.id!);
-				if (tunnelScopeViewId != null) {
-					const viewGroups = await InterchangeGroupService.getForView(
-						project.id!,
-						tunnelScopeViewId
-					);
-					interchangeGroups = viewGroups.length > 0 ? viewGroups : globalGroups;
-					linkedInterchangeGroups = [...globalGroups, ...viewGroups];
-				} else {
-					interchangeGroups = globalGroups;
-					linkedInterchangeGroups = globalGroups;
-				}
-			}
-
-			exportData = {
-				project,
-				lines,
-				stations,
-				routePoints,
-				anchorPoints,
-				transitTypes,
-				viewStations,
-				hiddenLineIds,
-				hiddenStationIds,
-				tunnelOrder,
-				tunnelSpacings,
-				cornerRadii,
-				interchangeGroups,
-				linkedInterchangeGroups
-			};
-
+			viewObj = res.activeView;
+			exportData = res.exportData;
 			isLoading = false;
 		} catch (e) {
 			error = String(e);

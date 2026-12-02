@@ -1,16 +1,9 @@
 <script lang="ts">
 	import { SvelteMap } from 'svelte/reactivity';
 	import { editorState } from '$lib/store/editor.svelte';
-	import { measureText } from '$lib/utils/textMeasure';
-	import { getLabelLayout } from '$lib/utils/schematic';
-	import { getBadgeLayout } from '$lib/utils/svg-export/badge-layout';
-	import { DIR_CFG, POINT_RADIUS } from '$lib/constants/schematic';
-	import {
-		buildPillPath,
-		computeStationPill,
-		stationLabelOrigin,
-		type StationPill
-	} from '$lib/utils/station-pill';
+	import { POINT_RADIUS } from '$lib/constants/schematic';
+	import { computeStationPill, type StationPill } from '$lib/utils/station-pill';
+	import { computeStationLabelPlacement } from '$lib/utils/station-label-layout';
 	import {
 		computeInterchanges,
 		interchangeConnectorInnerWidth
@@ -18,6 +11,7 @@
 	import type { IconShape, Station } from '$lib/types';
 	import type { Point } from '$lib/utils/schematic';
 	import SchematicBadges from './SchematicBadges.svelte';
+	import SchematicStationShape from './SchematicStationShape.svelte';
 
 	let {
 		onstartdragstation = () => {}
@@ -145,54 +139,7 @@
 		{/each}
 
 		{#each groupedItems as item (item.station.id)}
-			{#if item.pill.connectorNodes && item.pill.connectorEdges}
-				{@const innerW = interchangeConnectorInnerWidth('pill', item.pill.r, BORDER_W)}
-				{#each item.pill.connectorEdges as edge, ei (ei)}
-					<line
-						x1={edge.x1}
-						y1={edge.y1}
-						x2={edge.x2}
-						y2={edge.y2}
-						stroke="currentColor"
-						stroke-width={innerW + BORDER_W * 2}
-						stroke-linecap="round"
-						class="text-on-surface"
-						pointer-events="none"
-					/>
-				{/each}
-				{#each item.pill.connectorNodes as node, ni (ni)}
-					<circle
-						cx={node.x}
-						cy={node.y}
-						r={item.pill.r}
-						fill="currentColor"
-						stroke="currentColor"
-						stroke-width={BORDER_W}
-						class="text-on-surface"
-						pointer-events="none"
-					/>
-				{/each}
-			{:else if item.pill.isPill}
-				<path
-					d={item.pill.path}
-					fill="currentColor"
-					stroke="currentColor"
-					stroke-width={BORDER_W}
-					class="text-on-surface"
-					pointer-events="none"
-				/>
-			{:else}
-				<circle
-					cx={item.pill.x}
-					cy={item.pill.y}
-					r={item.pill.r}
-					fill="currentColor"
-					stroke="currentColor"
-					stroke-width={BORDER_W}
-					class="text-on-surface"
-					pointer-events="none"
-				/>
-			{/if}
+			<SchematicStationShape pill={item.pill} mode="outer" borderWidth={BORDER_W} />
 		{/each}
 
 		{#each interchanges.edges as edge, idx (`in-${edge.groupId}-${edge.stationIdA}-${edge.stationIdB}-${idx}`)}
@@ -210,79 +157,12 @@
 		{/each}
 
 		{#each groupedItems as item (item.station.id)}
-			{#if item.pill.connectorNodes && item.pill.connectorEdges}
-				{@const innerW = interchangeConnectorInnerWidth('pill', item.pill.r, BORDER_W)}
-				{#each item.pill.connectorEdges as edge, ei (ei)}
-					<line
-						x1={edge.x1}
-						y1={edge.y1}
-						x2={edge.x2}
-						y2={edge.y2}
-						stroke="white"
-						stroke-width={innerW}
-						stroke-linecap="round"
-						pointer-events="none"
-					/>
-				{/each}
-				{#each item.pill.connectorNodes as node, ni (ni)}
-					<circle
-						cx={node.x}
-						cy={node.y}
-						r={Math.max(1, item.pill.r - BORDER_W / 2)}
-						fill="white"
-						pointer-events="none"
-					/>
-				{/each}
-			{:else if item.pill.isPill && item.pill.pA && item.pill.pB}
-				<path
-					d={buildPillPath(item.pill.pA, item.pill.pB, Math.max(1, item.pill.r - BORDER_W / 2))}
-					fill="white"
-					pointer-events="none"
-				/>
-			{:else}
-				<circle
-					cx={item.pill.x}
-					cy={item.pill.y}
-					r={Math.max(1, item.pill.r - BORDER_W / 2)}
-					fill="white"
-					pointer-events="none"
-				/>
-			{/if}
+			<SchematicStationShape pill={item.pill} mode="inner" borderWidth={BORDER_W} />
 		{/each}
 
 		{#each groupedItems as item (item.station.id)}
 			{#if item.isSelected}
-				{#if item.pill.connectorNodes}
-					{#each item.pill.connectorNodes as node, ni (ni)}
-						<circle
-							cx={node.x}
-							cy={node.y}
-							r={item.pill.r}
-							fill="none"
-							stroke="black"
-							stroke-width={4}
-							pointer-events="none"
-						/>
-					{/each}
-				{:else if item.pill.isPill}
-					<path
-						d={item.pill.path}
-						fill="none"
-						stroke="black"
-						stroke-width={4}
-						pointer-events="none"
-					/>
-				{:else}
-					<circle
-						cx={item.pill.x}
-						cy={item.pill.y}
-						r={item.pill.r}
-						fill="none"
-						stroke="black"
-						stroke-width={4}
-						pointer-events="none"
-					/>
-				{/if}
+				<SchematicStationShape pill={item.pill} mode="selected" />
 			{/if}
 		{/each}
 
@@ -302,141 +182,33 @@
 		{/each}
 
 		{#each groupedItems as item (item.station.id)}
-			{#if item.pill.connectorNodes}
-				{#each item.pill.connectorNodes as node, ni (ni)}
-					<circle
-						cx={node.x}
-						cy={node.y}
-						r={item.pill.r + 1}
-						fill="transparent"
-						class="cursor-pointer"
-						role="button"
-						tabindex="-1"
-						onmousedown={(e) => onstartdragstation(e, item.station.id!)}
-						data-station-id={item.station.id}
-					/>
-				{/each}
-			{:else if item.pill.isPill}
-				<path
-					d={item.pill.path}
-					fill="transparent"
-					stroke="transparent"
-					stroke-width={BORDER_W + 2}
-					class="cursor-pointer"
-					role="button"
-					tabindex="-1"
-					onmousedown={(e) => onstartdragstation(e, item.station.id!)}
-					data-station-id={item.station.id}
-				/>
-			{:else}
-				<circle
-					cx={item.pill.x}
-					cy={item.pill.y}
-					r={item.pill.r + 1}
-					fill="transparent"
-					class="cursor-pointer"
-					role="button"
-					tabindex="-1"
-					onmousedown={(e) => onstartdragstation(e, item.station.id!)}
-					data-station-id={item.station.id}
-				/>
-			{/if}
+			<SchematicStationShape
+				pill={item.pill}
+				mode="hit"
+				borderWidth={BORDER_W}
+				stationId={item.station.id!}
+				{onstartdragstation}
+			/>
 		{/each}
 	</g>
 {/if}
 
 {#each standaloneItems as item (item.station.id)}
 	{#if item.pill.connectorNodes && item.pill.connectorEdges}
-		{@const innerW = interchangeConnectorInnerWidth('pill', item.pill.r, BORDER_W)}
 		<g>
-			{#each item.pill.connectorEdges as edge, ei (ei)}
-				<line
-					x1={edge.x1}
-					y1={edge.y1}
-					x2={edge.x2}
-					y2={edge.y2}
-					stroke="currentColor"
-					stroke-width={innerW + BORDER_W * 2}
-					stroke-linecap="round"
-					class="text-on-surface"
-					pointer-events="none"
-				/>
-			{/each}
-			{#each item.pill.connectorNodes as node, ni (ni)}
-				<circle
-					cx={node.x}
-					cy={node.y}
-					r={item.pill.r}
-					fill="currentColor"
-					stroke="currentColor"
-					stroke-width={BORDER_W}
-					class="text-on-surface"
-					pointer-events="none"
-				/>
-			{/each}
-			{#each item.pill.connectorEdges as edge, ei (ei)}
-				<line
-					x1={edge.x1}
-					y1={edge.y1}
-					x2={edge.x2}
-					y2={edge.y2}
-					stroke="white"
-					stroke-width={innerW}
-					stroke-linecap="round"
-					pointer-events="none"
-				/>
-			{/each}
-			{#each item.pill.connectorNodes as node, ni (ni)}
-				<circle
-					cx={node.x}
-					cy={node.y}
-					r={Math.max(1, item.pill.r - BORDER_W / 2)}
-					fill="white"
-					pointer-events="none"
-				/>
-			{/each}
+			<SchematicStationShape pill={item.pill} mode="outer" borderWidth={BORDER_W} />
+			<SchematicStationShape pill={item.pill} mode="inner" borderWidth={BORDER_W} />
 			{#if item.isSelected}
-				{#each item.pill.connectorNodes as node, ni (ni)}
-					<circle
-						cx={node.x}
-						cy={node.y}
-						r={item.pill.r}
-						fill="none"
-						stroke="black"
-						stroke-width={4}
-						pointer-events="none"
-					/>
-				{/each}
+				<SchematicStationShape pill={item.pill} mode="selected" />
 			{/if}
-			{#each item.pill.connectorEdges as edge, ei (ei)}
-				<line
-					x1={edge.x1}
-					y1={edge.y1}
-					x2={edge.x2}
-					y2={edge.y2}
-					stroke="transparent"
-					stroke-width={innerW + BORDER_W * 2 + 4}
-					stroke-linecap="round"
-					class="cursor-pointer"
-					role="button"
-					tabindex="-1"
-					onmousedown={(e) => onstartdragstation(e, item.station.id!)}
-					data-station-id={item.station.id}
-				/>
-			{/each}
-			{#each item.pill.connectorNodes as node, ni (ni)}
-				<circle
-					cx={node.x}
-					cy={node.y}
-					r={item.pill.r + 1}
-					fill="transparent"
-					class="cursor-pointer"
-					role="button"
-					tabindex="-1"
-					onmousedown={(e) => onstartdragstation(e, item.station.id!)}
-					data-station-id={item.station.id}
-				/>
-			{/each}
+			<SchematicStationShape
+				pill={item.pill}
+				mode="hit"
+				borderWidth={BORDER_W}
+				stationId={item.station.id!}
+				includeConnectorEdges
+				{onstartdragstation}
+			/>
 		</g>
 	{:else if item.pill.isPill}
 		<path
@@ -469,17 +241,8 @@
 
 {#each visibleItems as item (item.station.id)}
 	{@const station = item.station}
-	{@const pill = item.pill}
-	{@const labelDir = editorState.stationLabelDirection(station)}
-	{@const labelAnchor = editorState.stationLabelAnchor(station)}
-	{@const dCfg = DIR_CFG[labelDir] ?? DIR_CFG.E}
-	{@const subAlign = editorState.stationSubtitleAlign(station)}
-	{@const anchorDx = editorState.stationAnchorDx(station)}
-	{@const anchorDy = editorState.stationAnchorDy(station)}
 	{@const hiddenLineIdsSet = editorState.effectiveHiddenLineIds}
-	{@const hasSubtitle = !!station.subtitle}
-	{@const hiddenInterchangeIds = editorState.stationHiddenInterchangeLineIds(station)}
-	{@const hiddenInterchangeIdsSet = new Set(hiddenInterchangeIds)}
+	{@const hiddenInterchangeIdsSet = new Set(editorState.stationHiddenInterchangeLineIds(station))}
 	{@const linkedIds = editorState.linkedStationIds(station.id!)}
 	{@const visibleAtStation = new Set(item.servingLineIds.filter((id) => !hiddenLineIdsSet.has(id)))}
 	{@const allLinkedLineIds = [
@@ -489,70 +252,30 @@
 			)
 		)
 	].filter((id) => editorState.lineMap.has(id))}
-	{@const rawBadgeLineIds = allLinkedLineIds.filter(
-		(id) =>
-			hiddenLineIdsSet.has(id) && !visibleAtStation.has(id) && !hiddenInterchangeIdsSet.has(id)
+	{@const interchangeBadgeLineIds = sortLineIds(
+		allLinkedLineIds.filter(
+			(id) =>
+				hiddenLineIdsSet.has(id) && !visibleAtStation.has(id) && !hiddenInterchangeIdsSet.has(id)
+		)
 	)}
-	{@const interchangeBadgeLineIds = sortLineIds(rawBadgeLineIds)}
-	{@const badgeMode = editorState.stationInterchangeBadgeMode(station)}
-	{@const badgeDirection = editorState.stationInterchangeBadgeDirection(station)}
-	{@const labelOrigin = stationLabelOrigin(pill, labelAnchor)}
-	{@const badgeOrigin = stationLabelOrigin(pill, badgeDirection)}
-	{@const layout = getLabelLayout(
-		labelAnchor,
-		anchorDx,
-		anchorDy,
-		labelOrigin.x,
-		labelOrigin.y,
-		hasSubtitle,
-		labelDir
-	)}
-	{@const titleFontSize = hasSubtitle ? 11 : 12}
-	{@const subFontSize = 9}
-	{@const titleW = measureText(station.name, titleFontSize, true)}
-	{@const subW = hasSubtitle ? measureText(station.subtitle!, subFontSize) : 0}
-	{@const badgeLayout = getBadgeLayout(
-		badgeMode,
-		badgeDirection,
-		badgeOrigin.x,
-		badgeOrigin.y,
-		labelDir,
-		layout,
-		interchangeBadgeLineIds.length,
-		Math.max(titleW, subW),
-		dCfg.anchor,
-		hasSubtitle
-	)}
-	{@const centeringOffset = badgeLayout.centeringOffset}
-	{@const rawTitleX =
-		dCfg.anchor === 'end'
-			? layout.x - titleW
-			: dCfg.anchor === 'middle'
-				? layout.x - titleW / 2
-				: layout.x}
-	{@const rawSubX =
-		subAlign === 'left'
-			? rawTitleX
-			: subAlign === 'center'
-				? rawTitleX + (titleW - subW) / 2
-				: subAlign === 'right'
-					? rawTitleX + titleW - subW
-					: dCfg.anchor === 'end'
-						? layout.x - subW
-						: dCfg.anchor === 'middle'
-							? layout.x - subW / 2
-							: layout.x}
-	{@const titleX = rawTitleX + centeringOffset}
-	{@const subX = rawSubX + centeringOffset}
-	{@const tx = dCfg.rotation
-		? `rotate(${dCfg.rotation}, ${layout.pivotX}, ${layout.pivotY})`
-		: undefined}
+	{@const placement = computeStationLabelPlacement({
+		station,
+		pill: item.pill,
+		labelDir: editorState.stationLabelDirection(station),
+		labelAnchor: editorState.stationLabelAnchor(station),
+		subAlign: editorState.stationSubtitleAlign(station),
+		anchorDx: editorState.stationAnchorDx(station),
+		anchorDy: editorState.stationAnchorDy(station),
+		badgeMode: editorState.stationInterchangeBadgeMode(station),
+		badgeDirection: editorState.stationInterchangeBadgeDirection(station),
+		badgeCount: interchangeBadgeLineIds.length
+	})}
 	{#if !interchanges.hiddenLabelStationIds.has(station.id!)}
-		<g transform={tx ? `${tx}` : undefined}>
+		<g transform={placement.transform}>
 			<text
-				x={titleX}
-				y={layout.y}
-				font-size={titleFontSize}
+				x={placement.titleX}
+				y={placement.y}
+				font-size={placement.titleFontSize}
 				font-family="sans-serif"
 				font-weight="bold"
 				fill="currentColor"
@@ -561,11 +284,11 @@
 			>
 				{station.name}
 			</text>
-			{#if hasSubtitle}
+			{#if placement.hasSubtitle}
 				<text
-					x={subX}
-					y={layout.subtitleY}
-					font-size={subFontSize}
+					x={placement.subX}
+					y={placement.subtitleY}
+					font-size={placement.subFontSize}
 					font-family="sans-serif"
 					fill="currentColor"
 					text-anchor="start"
@@ -582,12 +305,12 @@
 			{@const line = editorState.lineMap.get(lid)}
 			{@const tt = line ? editorState.transitTypeMap.get(line.transitTypeId!) : undefined}
 			{@const shape = (tt?.iconShape ?? 'square') as IconShape}
-			{@const cx = badgeLayout.horizontal
-				? badgeLayout.startX + i * 23 + 10
-				: badgeLayout.startX + 10}
-			{@const cy = badgeLayout.horizontal
-				? badgeLayout.startY + 10
-				: badgeLayout.startY + i * 23 + 10}
+			{@const cx = placement.badgeLayout.horizontal
+				? placement.badgeLayout.startX + i * 23 + 10
+				: placement.badgeLayout.startX + 10}
+			{@const cy = placement.badgeLayout.horizontal
+				? placement.badgeLayout.startY + 10
+				: placement.badgeLayout.startY + i * 23 + 10}
 			{#if line}
 				<SchematicBadges {shape} {cx} {cy} color={line.color} label={line.name} />
 			{/if}

@@ -147,6 +147,19 @@ export function getLinkedStationIds(groups: InterchangeGroup[], stationId: numbe
 	return [...visitedStations];
 }
 
+export function formatInterchangeGroupName(
+	group: InterchangeGroup,
+	groups: InterchangeGroup[],
+	stationMap: Map<number, { name: string }>,
+	unnamedFallback: string
+): string {
+	if (group.name) return group.name;
+	const ids = group.id != null ? collectGroupStationIds(groups, group.id) : [];
+	const names = ids.map((id) => stationMap.get(id)?.name).filter((n): n is string => Boolean(n));
+	if (names.length > 0) return names.slice(0, 2).join(' / ') + (names.length > 2 ? '…' : '');
+	return unnamedFallback;
+}
+
 export function computeInterchanges(
 	groups: InterchangeGroup[],
 	nodes: Map<number, InterchangeNodePoint>

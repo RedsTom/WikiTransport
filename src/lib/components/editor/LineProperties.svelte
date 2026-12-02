@@ -4,11 +4,12 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { LineService } from '$lib/services/LineService';
+	import { EditorService } from '$lib/services/EditorService';
 	import { AnchorPointService } from '$lib/services/AnchorPointService';
 	import type { Line } from '$lib/types';
 	import { DND_DROP_TARGET_STYLE, LINE_WIDTH } from '$lib/constants/schematic';
 
-	import { Button, TextField, Dialog, IconButton, NumberInput, Tooltip } from '$lib/components/ui';
+	import { Button, TextField, IconButton, NumberInput, Tooltip } from '$lib/components/ui';
 
 	const flipDurationMs = 200;
 
@@ -132,21 +133,10 @@
 		dndItems = items;
 	});
 
-	let deleteConfirmOpen = $state(false);
-
 	async function updateLine(changes: Partial<Line>) {
 		if (selectedLine?.id) {
 			await LineService.updateLine(selectedLine.id, changes);
 			await editorState.loadLines();
-		}
-	}
-
-	async function handleDeleteLine() {
-		if (selectedLine?.id) {
-			await LineService.deleteLine(selectedLine.id);
-			editorState.selectedLineId = null;
-			await editorState.loadLines();
-			await editorState.loadRoutePoints();
 		}
 	}
 
@@ -337,8 +327,7 @@
 							<IconButton
 								class="!h-6 !w-6"
 								onclick={async () => {
-									await AnchorPointService.delete(item.anchorId!);
-									await editorState.loadAnchorPoints(editorState.activeViewId ?? undefined);
+									await EditorService.deleteAnchor(editorState, item.anchorId!);
 								}}
 							>
 								<span class="material-symbols-outlined text-sm">remove</span>
@@ -359,29 +348,16 @@
 		{/if}
 	</div>
 
-	<Button variant="filled" onclick={() => (deleteConfirmOpen = true)}>
+	<Button
+		variant="filled"
+		onclick={() => {
+			if (selectedLine?.id != null) {
+				editorState.lineToDelete = selectedLine.id;
+				editorState.deleteLineOpen = true;
+			}
+		}}
+	>
 		<span class="material-symbols-outlined">delete</span>
 		{m.delete()}
 	</Button>
-
-	<Dialog bind:open={deleteConfirmOpen}>
-		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
-		{/snippet}
-		{#snippet title()}{m.delete()}{/snippet}
-		<p>{m.delete_line_confirm()}</p>
-		{#snippet actions()}
-			<Button variant="text" onclick={() => (deleteConfirmOpen = false)}>{m.cancel()}</Button>
-			<Button
-				variant="filled"
-				autofocus
-				onclick={async () => {
-					await handleDeleteLine();
-					deleteConfirmOpen = false;
-				}}
-			>
-				{m.delete()}
-			</Button>
-		{/snippet}
-	</Dialog>
 </div>

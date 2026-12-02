@@ -4,30 +4,19 @@
 	import { StationService } from '$lib/services/StationService';
 	import { ViewStationService } from '$lib/services/ViewStationService';
 	import { EditorService } from '$lib/services/EditorService';
-
-	import {
-		Button,
-		TextField,
-		Dialog,
-		NumberInput,
-		Tooltip,
-		IconButton,
-		StationSelector
-	} from '$lib/components/ui';
+	import { Button, TextField, Dialog, NumberInput } from '$lib/components/ui';
 	import { SNAP_SIZE } from '$lib/constants/schematic';
 	import { snapToGrid } from '$lib/utils/schematic';
 	import StationLabelControls from './properties/StationLabelControls.svelte';
 	import InterchangeBadgeControls from './properties/InterchangeBadgeControls.svelte';
+	import StationInterchangeControls from './properties/StationInterchangeControls.svelte';
 	import AnchorProperties from './properties/AnchorProperties.svelte';
-	import {
-		collectGroupStationIds,
-		findStationInterchangeGroups
-	} from '$lib/utils/interchange-links';
 	import type {
 		InterchangeBadgeMode,
 		InterchangeBadgeDirection,
-		InterchangeGroup,
-		Line
+		Line,
+		Station,
+		ViewStation
 	} from '$lib/types';
 
 	let stationName = $state('');
@@ -46,7 +35,9 @@
 	let deleteConfirmOpen = $state(false);
 
 	let selectedStation = $derived(
-		editorState.stations.find((s) => s.id === editorState.selectedStationId)
+		editorState.selectedStationId != null
+			? editorState.stationMap.get(editorState.selectedStationId)
+			: undefined
 	);
 
 	let isMultiStation = $derived(editorState.selectedStationIds.length > 1);
@@ -73,25 +64,24 @@
 					.map((rp) => rp.lineId)
 			)
 		];
-		return lineIds
-			.map((id) => editorState.lines.find((l) => l.id === id))
-			.filter(Boolean) as Line[];
+		return lineIds.map((id) => editorState.lineMap.get(id)).filter((l): l is Line => l != null);
 	});
 
-	let hiddenBadgeLineIds = $derived.by(() => {
-		if (!selectedStation) return new Set<number>();
-		return new Set(editorState.stationHiddenInterchangeLineIds(selectedStation));
-	});
+	let hiddenBadgeLineIds = $derived(
+		selectedStation
+			? new Set(editorState.stationHiddenInterchangeLineIds(selectedStation))
+			: new Set<number>()
+	);
 
-	let effectiveHiddenLines = $derived.by(() => {
-		if (!selectedStation) return new Set<number>();
-		return editorState.effectiveHiddenLineIds;
-	});
+	let effectiveHiddenLines = $derived(
+		selectedStation ? editorState.effectiveHiddenLineIds : new Set<number>()
+	);
 
-	let hasInterchangeBadges = $derived.by(() => {
-		if (!selectedStation || editorState.isGlobalView) return false;
-		return servingLinesAtStation.some((line) => effectiveHiddenLines.has(line.id!));
-	});
+	let hasInterchangeBadges = $derived(
+		Boolean(selectedStation) &&
+			!editorState.isGlobalView &&
+			servingLinesAtStation.some((line) => effectiveHiddenLines.has(line.id!))
+	);
 
 	$effect(() => {
 		if (selectedStation) {
@@ -110,43 +100,14 @@
 		}
 	});
 
-	function applyViewStationsInMemory(
-		viewId: number,
-		ids: number[],
-		updates: Partial<import('$lib/types').ViewStation>
-	) {
-		const additions: import('$lib/types').ViewStation[] = [];
-		for (const sid of ids) {
-			const existing = editorState.viewStations.find(
-				(vs) => vs.viewId === viewId && vs.stationId === sid
-			);
-			if (existing) {
-				Object.assign(existing, updates);
-			} else {
-				const station = editorState.stations.find((s) => s.id === sid);
-				if (station) {
-					additions.push({
-						id: undefined,
-						viewId,
-						stationId: sid,
-						schematicX: station.schematicX,
-						schematicY: station.schematicY,
-						...updates
-					} as import('$lib/types').ViewStation);
-				}
-			}
-		}
-		if (additions.length > 0) {
-			editorState.viewStations = [...editorState.viewStations, ...additions];
-		}
-	}
-
 	async function setInterchangeBadgeMode(mode: InterchangeBadgeMode) {
 		interchangeBadgeMode = mode;
 		if (editorState.activeViewId === null) return;
 		const viewId = editorState.activeViewId;
 		const ids = [...targetStationIds];
-		applyViewStationsInMemory(viewId, ids, { interchangeBadgeMode: mode });
+		EditorService.applyViewStationsInMemory(editorState, viewId, ids, {
+			interchangeBadgeMode: mode
+		});
 		await ViewStationService.bulkUpdateViewStations(viewId, ids, { interchangeBadgeMode: mode });
 	}
 
@@ -155,7 +116,9 @@
 		if (editorState.activeViewId === null) return;
 		const viewId = editorState.activeViewId;
 		const ids = [...targetStationIds];
-		applyViewStationsInMemory(viewId, ids, { interchangeBadgeDirection: dir });
+		EditorService.applyViewStationsInMemory(editorState, viewId, ids, {
+			interchangeBadgeDirection: dir
+		});
 		await ViewStationService.bulkUpdateViewStations(viewId, ids, {
 			interchangeBadgeDirection: dir
 		});
@@ -170,60 +133,50 @@
 			const existing = editorState.viewStations.find(
 				(vs) => vs.viewId === viewId && vs.stationId === sid
 			);
-			if (existing) {
-				const hiddenIds = existing.hiddenInterchangeLineIds ?? [];
-				if (hidden && !hiddenIds.includes(lineId)) {
-					existing.hiddenInterchangeLineIds = [...hiddenIds, lineId];
-				} else if (!hidden && hiddenIds.includes(lineId)) {
-					existing.hiddenInterchangeLineIds = hiddenIds.filter((id) => id !== lineId);
-				}
-			}
+			const hiddenIds = existing?.hiddenInterchangeLineIds ?? [];
+			const nextHiddenIds =
+				hidden && !hiddenIds.includes(lineId)
+					? [...hiddenIds, lineId]
+					: !hidden
+						? hiddenIds.filter((id) => id !== lineId)
+						: hiddenIds;
+			EditorService.applyViewStationsInMemory(editorState, viewId, [sid], {
+				hiddenInterchangeLineIds: nextHiddenIds
+			});
 		}
 	}
 
 	async function updateStation(name: string) {
 		if (selectedStation?.id) {
-			try {
-				selectedStation.name = name;
-				await StationService.updateStation(selectedStation.id, { name });
-			} catch (err) {
-				console.error('updateStation failed', err);
-			}
+			selectedStation.name = name;
+			await StationService.updateStation(selectedStation.id, { name });
 		}
 	}
 
 	async function updateSubtitle(subtitle: string) {
 		if (selectedStation?.id) {
-			try {
-				selectedStation.subtitle = subtitle || undefined;
-				await StationService.updateStation(selectedStation.id, { subtitle: subtitle || undefined });
-			} catch (err) {
-				console.error('updateSubtitle failed', err);
-			}
+			selectedStation.subtitle = subtitle || undefined;
+			await StationService.updateStation(selectedStation.id, { subtitle: subtitle || undefined });
 		}
 	}
 
 	async function applyStationUpdate(
-		partialStation: Partial<import('$lib/types').Station>,
-		viewUpdates?: Partial<import('$lib/types').ViewStation>
+		partialStation: Partial<Station>,
+		viewUpdates?: Partial<ViewStation>
 	) {
 		const ids = [...targetStationIds];
 		if (ids.length === 0) return;
 
-		try {
-			if (editorState.isGlobalView) {
-				for (const sid of ids) {
-					const st = editorState.stations.find((s) => s.id === sid);
-					if (st) Object.assign(st, partialStation);
-				}
-				await StationService.bulkUpdateStations(ids, partialStation);
-			} else if (editorState.activeViewId !== null && viewUpdates) {
-				const viewId = editorState.activeViewId;
-				applyViewStationsInMemory(viewId, ids, viewUpdates);
-				await ViewStationService.bulkUpdateViewStations(viewId, ids, viewUpdates);
+		if (editorState.isGlobalView) {
+			for (const sid of ids) {
+				const st = editorState.stationMap.get(sid);
+				if (st) Object.assign(st, partialStation);
 			}
-		} catch (err) {
-			console.error('applyStationUpdate failed', err);
+			await StationService.bulkUpdateStations(ids, partialStation);
+		} else if (editorState.activeViewId !== null && viewUpdates) {
+			const viewId = editorState.activeViewId;
+			EditorService.applyViewStationsInMemory(editorState, viewId, ids, viewUpdates);
+			await ViewStationService.bulkUpdateViewStations(viewId, ids, viewUpdates);
 		}
 	}
 
@@ -246,9 +199,8 @@
 	async function setPositionX(x: number) {
 		const snappedX = snapToGrid(x);
 		posX = snappedX;
-		const ids = [...targetStationIds];
-		for (const sid of ids) {
-			const st = editorState.stations.find((s) => s.id === sid);
+		for (const sid of targetStationIds) {
+			const st = editorState.stationMap.get(sid);
 			if (!st) continue;
 			const cur = editorState.stationPosition(st);
 			await EditorService.updateViewStationPosition(editorState, sid, snappedX, cur.y);
@@ -258,9 +210,8 @@
 	async function setPositionY(y: number) {
 		const snappedY = snapToGrid(y);
 		posY = snappedY;
-		const ids = [...targetStationIds];
-		for (const sid of ids) {
-			const st = editorState.stations.find((s) => s.id === sid);
+		for (const sid of targetStationIds) {
+			const st = editorState.stationMap.get(sid);
 			if (!st) continue;
 			const cur = editorState.stationPosition(st);
 			await EditorService.updateViewStationPosition(editorState, sid, cur.x, snappedY);
@@ -275,87 +226,27 @@
 	}
 
 	async function setAnchorDx(d: number) {
+		anchorDx = d;
 		if (ratioLocked) {
-			const newDy = Math.round(d / lockedRatio);
-			anchorDy = newDy;
-			await commitAnchorPair(d, newDy);
+			anchorDy = Math.round(d / lockedRatio);
+			await applyStationUpdate({ anchorDx: d, anchorDy }, { anchorDx: d, anchorDy });
 		} else {
-			await commitAnchorDx(d);
+			await applyStationUpdate({ anchorDx: d }, { anchorDx: d });
 		}
 	}
 
 	async function setAnchorDy(d: number) {
-		if (ratioLocked) {
-			const newDx = Math.round(d * lockedRatio);
-			anchorDx = newDx;
-			await commitAnchorPair(newDx, d);
-		} else {
-			await commitAnchorDy(d);
-		}
-	}
-
-	async function commitAnchorPair(dx: number, dy: number) {
-		await applyStationUpdate({ anchorDx: dx, anchorDy: dy }, { anchorDx: dx, anchorDy: dy });
-	}
-
-	async function commitAnchorDx(d: number) {
-		anchorDx = d;
-		await applyStationUpdate({ anchorDx: d }, { anchorDx: d });
-	}
-
-	async function commitAnchorDy(d: number) {
 		anchorDy = d;
-		await applyStationUpdate({ anchorDy: d }, { anchorDy: d });
-	}
-
-	let stationInterchangeGroups = $derived<InterchangeGroup[]>(
-		selectedStation?.id != null
-			? findStationInterchangeGroups(editorState.interchangeGroups, selectedStation.id)
-			: []
-	);
-
-	let interchangeExcludeIds = $derived.by(() => {
-		const ids: number[] = [];
-		if (selectedStation?.id != null) ids.push(selectedStation.id);
-		const primary = stationInterchangeGroups[0];
-		if (primary) {
-			for (const sid of primary.stationIds) {
-				if (!ids.includes(sid)) ids.push(sid);
-			}
-		}
-		return ids;
-	});
-
-	function groupDisplayLabel(g: InterchangeGroup): string {
-		if (g.name) return g.name;
-		const ids = g.id != null ? collectGroupStationIds(editorState.interchangeGroups, g.id) : [];
-		const names = ids
-			.map((id) => editorState.stationMap.get(id)?.name)
-			.filter((n): n is string => Boolean(n));
-		if (names.length > 0) return names.slice(0, 2).join(' / ') + (names.length > 2 ? '…' : '');
-		return m.interchange_unnamed();
-	}
-
-	async function addStationToInterchangeGroup(otherStationId: number) {
-		if (!selectedStation?.id) return;
-		const primary = stationInterchangeGroups[0];
-		if (primary?.id != null) {
-			await EditorService.addStationToInterchange(editorState, primary.id, otherStationId);
+		if (ratioLocked) {
+			anchorDx = Math.round(d * lockedRatio);
+			await applyStationUpdate({ anchorDx, anchorDy: d }, { anchorDx, anchorDy: d });
 		} else {
-			await EditorService.createInterchangeGroup(editorState, [selectedStation.id, otherStationId]);
+			await applyStationUpdate({ anchorDy: d }, { anchorDy: d });
 		}
-	}
-
-	async function removeFromGroup(groupId: number) {
-		if (!selectedStation?.id) return;
-		await EditorService.removeStationFromInterchange(editorState, groupId, selectedStation.id);
 	}
 
 	async function handleDeleteStation() {
-		const ids = [...targetStationIds];
-		for (const sid of ids) {
-			await EditorService.deleteStation(editorState, sid);
-		}
+		await EditorService.deleteStations(editorState, [...targetStationIds]);
 	}
 </script>
 
@@ -402,82 +293,7 @@
 			</div>
 		</div>
 
-		{#if isMultiStation}
-			<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
-				<div class="flex items-center justify-between text-sm text-on-surface-variant">
-					<span class="flex items-center gap-1">
-						<span class="material-symbols-outlined text-base">hub</span>
-						{m.interchange_group()}
-					</span>
-					<Tooltip text={m.view_specific_property()}>
-						<span class="material-symbols-outlined text-xs text-outline">tune</span>
-					</Tooltip>
-				</div>
-				<Button
-					variant="outlined"
-					onclick={() =>
-						EditorService.groupStationsAsInterchange(editorState, editorState.selectedStationIds)}
-				>
-					<span class="material-symbols-outlined text-base">link</span>
-					{m.group_interchange()}
-				</Button>
-			</div>
-		{:else}
-			<div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
-				<div class="flex items-center justify-between text-sm text-on-surface-variant">
-					<span class="flex items-center gap-1">
-						<span class="material-symbols-outlined text-base">hub</span>
-						{m.interchange_group()}
-					</span>
-					<Tooltip text={m.view_specific_property()}>
-						<span class="material-symbols-outlined text-xs text-outline">tune</span>
-					</Tooltip>
-				</div>
-
-				{#if stationInterchangeGroups.length > 0}
-					<div class="flex flex-col gap-1">
-						{#each stationInterchangeGroups as g (g.id)}
-							<div
-								class="flex items-center justify-between gap-1.5 rounded bg-surface-variant/60 px-2 py-1 text-sm"
-							>
-								<button
-									type="button"
-									class="flex-1 truncate text-left font-medium transition-colors hover:text-primary"
-									onclick={() => editorState.selectInterchangeGroup(g.id!)}
-								>
-									{groupDisplayLabel(g)}
-								</button>
-								<Tooltip text={m.interchange_open()}>
-									<IconButton
-										class="!h-6 !w-6 shrink-0"
-										onclick={() => editorState.selectInterchangeGroup(g.id!)}
-									>
-										<span class="material-symbols-outlined text-sm">chevron_right</span>
-									</IconButton>
-								</Tooltip>
-								{#if g.stationIds.includes(selectedStation.id!)}
-									<Tooltip text={m.interchange_remove_station()}>
-										<IconButton class="!h-6 !w-6 shrink-0" onclick={() => removeFromGroup(g.id!)}>
-											<span class="material-symbols-outlined text-sm">close</span>
-										</IconButton>
-									</Tooltip>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				{:else}
-					<p class="text-xs text-on-surface-variant/70">{m.interchange_empty()}</p>
-				{/if}
-
-				<StationSelector
-					label={m.interchange_add_station()}
-					excludeIds={interchangeExcludeIds}
-					onSelect={addStationToInterchangeGroup}
-					includeIcon={true}
-					class="w-full"
-				/>
-			</div>
-		{/if}
+		<StationInterchangeControls stationId={selectedStation.id} {isMultiStation} />
 
 		<StationLabelControls
 			subtitle={isMultiStation ? (anySelectedHasSubtitle ? '1' : '') : stationSubtitle}

@@ -2,7 +2,11 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { EditorService } from '$lib/services/EditorService';
-	import { collectGroupStationIds, getRootInterchangeGroups } from '$lib/utils/interchange-links';
+	import {
+		collectGroupStationIds,
+		formatInterchangeGroupName,
+		getRootInterchangeGroups
+	} from '$lib/utils/interchange-links';
 	import type { InterchangeGroup } from '$lib/types';
 
 	import { TextField, IconButton, Tooltip } from '$lib/components/ui';
@@ -26,13 +30,12 @@
 	);
 
 	function groupLabel(g: InterchangeGroup): string {
-		if (g.name) return g.name;
-		const ids = g.id != null ? collectGroupStationIds(editorState.interchangeGroups, g.id) : [];
-		const names = ids
-			.map((id) => editorState.stationMap.get(id)?.name)
-			.filter((n): n is string => Boolean(n));
-		if (names.length > 0) return names.slice(0, 2).join(' / ') + (names.length > 2 ? '…' : '');
-		return m.interchange_unnamed();
+		return formatInterchangeGroupName(
+			g,
+			editorState.interchangeGroups,
+			editorState.stationMap,
+			m.interchange_unnamed()
+		);
 	}
 
 	function selectStation(id: number) {
@@ -131,8 +134,8 @@
 			>
 				<Tooltip
 					text={editorState.effectiveHiddenStationIds.has(station.id!)
-						? m.show_line()
-						: m.hide_line()}
+						? m.show_station()
+						: m.hide_station()}
 				>
 					<IconButton
 						onclick={() => {
