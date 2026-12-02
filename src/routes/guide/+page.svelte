@@ -4,6 +4,7 @@
 	import { getSections } from '$lib/data/guide';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
 
 	let locale = $derived(useLocale());
 	let sections = $derived(getSections(locale));
@@ -18,7 +19,8 @@
 		<button class="m3-icon-button" onclick={() => goto(resolve('/projects'))} aria-label={m.back()}>
 			<span class="material-symbols-outlined">arrow_back</span>
 		</button>
-		<h1 class="text-xl font-bold text-on-surface">{m.guide()}</h1>
+		<h1 class="flex-1 text-xl font-bold text-on-surface">{m.guide()}</h1>
+		<LanguageSelector />
 	</header>
 
 	<div class="grid gap-2">

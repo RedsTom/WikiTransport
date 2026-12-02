@@ -2,8 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { locales } from '$lib/paraglide/runtime';
-	import { setLocale, useLocale } from '$lib/locale.svelte';
+	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { ProjectExportService } from '$lib/services/ProjectExportService';
@@ -181,19 +180,7 @@
 			>
 				{m.changelog()}
 			</a>
-			<div class="flex items-center gap-2">
-				{#each locales as l (l)}
-					<button
-						onclick={() => setLocale(l)}
-						class="text-sm font-bold uppercase transition-colors hover:text-primary {useLocale() ===
-						l
-							? 'text-primary'
-							: 'text-on-surface-variant opacity-70'}"
-					>
-						{l}
-					</button>
-				{/each}
-			</div>
+			<LanguageSelector />
 
 			<div class="flex items-center gap-3">
 				<Button variant="outlined" onclick={handleImportClick}>

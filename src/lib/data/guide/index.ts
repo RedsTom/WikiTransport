@@ -42,6 +42,7 @@ function slugFromPath(filepath: string): string {
 }
 
 function localeFromPath(filepath: string): string {
+	if (filepath.includes('/ja/')) return 'ja';
 	return filepath.includes('/en/') ? 'en' : 'fr';
 }
 

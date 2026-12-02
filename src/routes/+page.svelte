@@ -1,7 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
-	import { locales } from '$lib/paraglide/runtime';
-	import { setLocale, useLocale } from '$lib/locale.svelte';
+	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
 	import { Button } from '$lib/components/ui';
 	import { goto } from '$app/navigation';
 	import { resolve, base } from '$app/paths';
@@ -30,19 +29,7 @@
 			>
 				{m.changelog()}
 			</a>
-			<div class="flex items-center gap-2">
-				{#each locales as l (l)}
-					<button
-						onclick={() => setLocale(l)}
-						class="text-sm font-bold uppercase transition-colors hover:text-primary {useLocale() ===
-						l
-							? 'text-primary'
-							: 'text-on-surface-variant opacity-70'}"
-					>
-						{l}
-					</button>
-				{/each}
-			</div>
+			<LanguageSelector />
 			<Button variant="filled" onclick={() => goto(resolve('/projects'))}>
 				{m.landing_view_projects()}
 			</Button>

@@ -49,7 +49,6 @@
 	"nothing_matches": "Rien ne correspond à votre recherche.",
 	"no_stations_or_anchors": "Pas encore de stations ou d'ancres.",
 	"station": "Station",
-	"stations": "Stations",
 	"subtitle_alignment": "Alignement du sous-titre",
 	"left": "Gauche",
 	"center": "Centre",
@@ -100,6 +99,10 @@
 	"hide_type": "Masquer le type",
 	"show_line": "Afficher la ligne",
 	"hide_line": "Masquer la ligne",
+	"show_station": "Afficher la station",
+	"hide_station": "Masquer la station",
+	"resize_left_panel": "Redimensionner le panneau gauche",
+	"resize_right_panel": "Redimensionner le panneau droit",
 	"lock_ratio": "Verrouiller le rapport",
 	"unlock_ratio": "Déverrouiller le rapport",
 	"add_anchor": "Ajouter une ancre",
@@ -222,5 +225,6 @@
 	"interchange_open": "Ouvrir la correspondance",
 	"interchange_add_station": "Ajouter une station au groupe",
 	"interchange_empty": "Reliez des stations pour tracer une correspondance.",
-	"interchange_remove_station": "Retirer du groupe"
+	"interchange_remove_station": "Retirer du groupe",
+	"language_select": "Langue"
 }

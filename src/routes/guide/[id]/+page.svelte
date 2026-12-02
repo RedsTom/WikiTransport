@@ -5,6 +5,7 @@
 	import GuideContent from '$lib/components/ui/markdown/GuideContent.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
 
 	let { params } = $props();
 
@@ -22,9 +23,10 @@
 		<button class="m3-icon-button" onclick={() => goto(resolve('/guide'))} aria-label={m.back()}>
 			<span class="material-symbols-outlined">arrow_back</span>
 		</button>
-		<h1 class="text-xl font-bold text-on-surface">
+		<h1 class="flex-1 text-xl font-bold text-on-surface">
 			{section?.title ?? m.guide()}
 		</h1>
+		<LanguageSelector />
 	</header>
 
 	{#if section}

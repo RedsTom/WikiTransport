@@ -1,16 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { locales } from '$lib/paraglide/runtime';
-	import { setLocale, useLocale } from '$lib/locale.svelte';
+	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
 	import * as m from '$lib/paraglide/messages.js';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { goto } from '$app/navigation';
-	import { StationService } from '$lib/services/StationService';
-	import { LineService } from '$lib/services/LineService';
-	import { AnchorPointService } from '$lib/services/AnchorPointService';
 	import { EditorService } from '$lib/services/EditorService';
 	import LeftPanel from '$lib/components/editor/LeftPanel.svelte';
 	import RightPanel from '$lib/components/editor/RightPanel.svelte';
@@ -116,13 +112,12 @@
 				const stationIds = [...editorState.selectedStationIds];
 				const anchorIds = [...editorState.selectedAnchorIds];
 				editorState.clearSelection();
-				for (const sid of stationIds) {
-					await StationService.deleteStation(sid);
+				if (stationIds.length > 0) {
+					await EditorService.deleteStations(editorState, stationIds);
 				}
 				for (const aid of anchorIds) {
-					await AnchorPointService.delete(aid);
+					await EditorService.deleteAnchor(editorState, aid);
 				}
-				await EditorService.reloadAll(editorState);
 			} else if (editorState.selectedStationId) {
 				e.preventDefault();
 				editorState.stationToDelete = editorState.selectedStationId;
@@ -139,11 +134,7 @@
 		}
 		if (e.key === 'd' || e.key === 'D') {
 			e.preventDefault();
-			editorState.selectedLineId = null;
-			editorState.clearSelection();
-			editorState.clearSegmentSelection();
-			editorState.selectedAnchorId = null;
-			editorState.selectedTransitTypeId = null;
+			EditorService.deselectAll(editorState);
 		}
 		if (e.key === 'Tab') {
 			const rps = editorState.routePoints
@@ -195,6 +186,10 @@
 
 		isLoading = false;
 	});
+
+	onDestroy(() => {
+		void editorState.flushPendingWrites();
+	});
 </script>
 
 <svelte:head>
@@ -231,17 +226,7 @@
 					<span class="material-symbols-outlined">download</span>
 					{m.export()}
 				</Button>
-				{#each locales as l (l)}
-					<button
-						onclick={() => setLocale(l)}
-						class="text-sm font-bold uppercase transition-colors hover:text-primary {useLocale() ===
-						l
-							? 'text-primary'
-							: 'text-on-surface-variant opacity-70'}"
-					>
-						{l}
-					</button>
-				{/each}
+				<LanguageSelector />
 			</div>
 		</header>
 
@@ -256,7 +241,7 @@
 					onmousedown={startResize('left')}
 					role="separator"
 					aria-orientation="vertical"
-					aria-label="Resize left panel"
+					aria-label={m.resize_left_panel()}
 					tabindex="-1"
 				></div>
 			{/if}
@@ -304,7 +289,7 @@
 					onmousedown={startResize('right')}
 					role="separator"
 					aria-orientation="vertical"
-					aria-label="Resize right panel"
+					aria-label={m.resize_right_panel()}
 					tabindex="-1"
 				></div>
 				<RightPanel bind:width={rightPanelWidth} />
@@ -332,8 +317,7 @@
 				autofocus
 				onclick={async () => {
 					if (editorState.stationToDelete !== null) {
-						await StationService.deleteStation(editorState.stationToDelete);
-						await EditorService.reloadAll(editorState);
+						await EditorService.deleteStation(editorState, editorState.stationToDelete);
 						editorState.stationToDelete = null;
 						editorState.deleteStationOpen = false;
 					}
@@ -361,8 +345,7 @@
 				autofocus
 				onclick={async () => {
 					if (editorState.lineToDelete !== null) {
-						await LineService.deleteLine(editorState.lineToDelete);
-						await EditorService.reloadAll(editorState);
+						await EditorService.deleteLine(editorState, editorState.lineToDelete);
 						editorState.lineToDelete = null;
 						editorState.deleteLineOpen = false;
 					}
@@ -390,8 +373,7 @@
 				autofocus
 				onclick={async () => {
 					if (editorState.anchorToDelete !== null) {
-						await AnchorPointService.delete(editorState.anchorToDelete);
-						await EditorService.reloadAll(editorState);
+						await EditorService.deleteAnchor(editorState, editorState.anchorToDelete);
 						editorState.anchorToDelete = null;
 						editorState.deleteAnchorOpen = false;
 					}
