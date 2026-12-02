@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.17.0-beta (2026-12-02)
+
+**EN:** Japanese language, new language selector & stability audit
+
+- Added full Japanese (`ja`) localization for the entire interface and all 9 user guide sections
+- Replaced raw locale buttons with a Material 3 `LanguageSelector` dropdown across all pages (landing, projects, editor, guide, changelogs)
+- Hardened data integrity with cross-project anchor isolation, transactional cascading deletes, atomic view creation/deletion, pending write flushing, and `.wtp`/`.wtpc` import validation
+- Refactored oversized components and services, cleaned up remaining hardcoded i18n strings, and removed unused `svelte-markdown`
+
+**FR:** Langue japonaise, nouveau sélecteur de langue et audit de stabilité
+
+- Ajout complet du japonais (`ja`) pour toute l'interface et les 9 sections du guide utilisateur
+- Remplacement des boutons de langue par un menu déroulant Material 3 `LanguageSelector` sur toutes les pages (accueil, projets, éditeur, guide, changelogs)
+- Renforcement de l'intégrité des données : isolation inter-projets des ancres, suppressions en cascade transactionnelles, vues atomiques, flush des écritures différées et validation des imports `.wtp`/`.wtpc`
+- Refactorisation des composants et services volumineux, correction des derniers textes en dur et suppression de `svelte-markdown`
+
 ## 0.16.0-beta (2026-11-30)
 
 **EN:** Segments, interchanges & schematic overhaul
