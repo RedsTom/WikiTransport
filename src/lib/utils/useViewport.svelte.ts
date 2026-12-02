@@ -17,11 +17,11 @@ export function useViewport(svgEl: () => SVGSVGElement | null) {
 		const hiddenStationIds = editorState.effectiveHiddenStationIds;
 		const hiddenLineIds = editorState.effectiveHiddenLineIds;
 		for (const s of editorState.stations) {
-			if (s.id != null && !editorState.isGlobalView && hiddenStationIds.has(s.id)) continue;
+			if (s.id != null && hiddenStationIds.has(s.id)) continue;
 			points.push(editorState.stationPosition(s));
 		}
 		for (const a of editorState.anchorPoints) {
-			if (!editorState.isGlobalView && hiddenLineIds.has(a.lineId)) continue;
+			if (hiddenLineIds.has(a.lineId)) continue;
 			points.push({ x: a.schematicX, y: a.schematicY });
 		}
 		return points;

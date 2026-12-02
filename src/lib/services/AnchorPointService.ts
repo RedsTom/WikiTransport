@@ -21,13 +21,13 @@ export class AnchorPointService {
 		return items.filter((ap) => ap.viewId === undefined || ap.viewId === null);
 	}
 
-	static async getAllForView(viewId?: number): Promise<AnchorPoint[]> {
-		if (viewId === undefined) {
-			return await db.anchorPoints
-				.filter((ap) => ap.viewId === undefined || ap.viewId === null)
-				.toArray();
-		}
-		return await db.anchorPoints.where({ viewId }).toArray();
+	static async updateOrders(updates: { id: number; order: number }[]): Promise<void> {
+		if (updates.length === 0) return;
+		await db.transaction('rw', db.anchorPoints, async () => {
+			for (const u of updates) {
+				await db.anchorPoints.update(u.id, { order: u.order });
+			}
+		});
 	}
 
 	static async create(

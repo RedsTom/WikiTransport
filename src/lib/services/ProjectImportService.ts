@@ -1,6 +1,24 @@
 import { db } from './Database';
-import JSZip from 'jszip';
+import { ProjectService } from './ProjectService';
 import { remapSegmentKey } from '$lib/utils/tunnel-identity';
+import { wouldCreateInterchangeCycle } from '$lib/utils/interchange-links';
+import {
+	sanitizeColor,
+	sanitizeDashPattern,
+	sanitizeIcon,
+	finiteOr,
+	readJsonFile,
+	loadProjectZip,
+	type RawProjectJson,
+	type RawTransitTypeJson,
+	type RawStationJson,
+	type RawLineJson,
+	type RawRoutePointJson,
+	type RawAnchorPointJson,
+	type RawViewJson,
+	type RawViewStationJson,
+	type RawInterchangeGroupJson
+} from './project-import-helpers';
 import type {
 	Project,
 	TransitType,
@@ -13,18 +31,17 @@ import type {
 	TunnelOrderEntry,
 	TunnelSpacingEntry,
 	CornerRadiusEntry,
-	InterchangeGroup,
-	InterchangeStyle
+	InterchangeGroup
 } from '../types';
-
-const ZIP_MAGIC = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
-const WTPC_MAGIC = new Uint8Array([0x57, 0x54, 0x50, 0x43]);
 
 export class ProjectImportService {
 	static async previewProject(buffer: ArrayBuffer): Promise<{ name: string; city: string }> {
-		const zip = await this.loadZip(buffer);
-		const raw = JSON.parse(await zip.file('project.json')!.async('string'));
-		return { name: raw.name, city: raw.city };
+		const zip = await loadProjectZip(buffer);
+		const raw = await readJsonFile<RawProjectJson>(zip, 'project.json');
+		return {
+			name: typeof raw.name === 'string' ? raw.name : '',
+			city: typeof raw.city === 'string' ? raw.city : ''
+		};
 	}
 
 	static async importProject(
@@ -33,110 +50,47 @@ export class ProjectImportService {
 		targetProjectId?: number,
 		overrides?: { name?: string; city?: string }
 	): Promise<number> {
-		const zip = await this.loadZip(buffer);
+		const zip = await loadProjectZip(buffer);
 
-		const rawProject: {
-			name?: string;
-			city?: string;
-			centerLat?: number;
-			centerLng?: number;
-			zoom?: number;
-		} = JSON.parse(await zip.file('project.json')!.async('string'));
-
-		const rawTransitTypes: {
-			_exportId: number;
-			name: string;
-			iconShape: string;
-			icon?: string;
-		}[] = JSON.parse(await zip.file('transitTypes.json')!.async('string'));
-
-		const rawStations: {
-			_exportId: number;
-			name: string;
-			subtitle?: string;
-			geoLat: number;
-			geoLng: number;
-			schematicX: number;
-			schematicY: number;
-			labelDirection?: string;
-			labelAnchor?: string;
-			subtitleAlign?: string;
-			anchorDx?: number;
-			anchorDy?: number;
-			interchangeGroupId?: string;
-		}[] = JSON.parse(await zip.file('stations.json')!.async('string'));
-
-		const rawLines: {
-			_exportId: number;
-			name: string;
-			_transitTypeExportId: number;
-			color: string;
-			zIndex: number;
-			strokeWidth?: number;
-			dashPattern?: string;
-		}[] = JSON.parse(await zip.file('lines.json')!.async('string'));
-
-		const rawRoutePoints: {
-			_lineExportId: number;
-			_stationExportId: number;
-			order: number;
-			direction: string;
-		}[] = JSON.parse(await zip.file('routePoints.json')!.async('string'));
-
-		const rawAnchorPoints: {
-			_exportId?: number;
-			_lineExportId: number;
-			schematicX: number;
-			schematicY: number;
-			order: number;
-			_viewExportId?: number;
-		}[] = JSON.parse(await zip.file('anchorPoints.json')!.async('string'));
-
-		const rawViews: {
-			_exportId: number;
-			name: string;
-			_hiddenLineExportIds: number[];
-			_hiddenStationExportIds: number[];
-		}[] = JSON.parse(await zip.file('views.json')!.async('string'));
-
-		const rawViewStations: {
-			_viewExportId: number;
-			_stationExportId: number;
-			schematicX: number;
-			schematicY: number;
-			labelDirection?: string;
-			labelAnchor?: string;
-			subtitleAlign?: string;
-			anchorDx?: number;
-			anchorDy?: number;
-			interchangeBadgeMode?: string;
-			interchangeBadgeDirection?: string;
-			_hiddenInterchangeLineExportIds?: number[];
-			interchangeGroupId?: string;
-		}[] = JSON.parse(await zip.file('viewStations.json')!.async('string'));
-
-		const tunnelOrdersFile = zip.file('tunnelOrders.json');
-		const rawTunnelOrders: { tunnelKey: string; lineIds: number[]; _viewExportId?: number }[] =
-			tunnelOrdersFile ? JSON.parse(await tunnelOrdersFile.async('string')) : [];
-
-		const cornerRadiiFile = zip.file('cornerRadii.json');
-		const rawCornerRadii: { cornerKey: string; radius: number; _viewExportId?: number }[] =
-			cornerRadiiFile ? JSON.parse(await cornerRadiiFile.async('string')) : [];
-
-		const tunnelSpacingsFile = zip.file('tunnelSpacings.json');
-		const rawTunnelSpacings: { tunnelKey: string; spacing: number; _viewExportId?: number }[] =
-			tunnelSpacingsFile ? JSON.parse(await tunnelSpacingsFile.async('string')) : [];
-
-		const interchangeGroupsFile = zip.file('interchangeGroups.json');
-		const rawInterchangeGroups: {
-			_exportId: number;
-			name?: string;
-			style?: InterchangeStyle;
-			_stationExportIds?: number[];
-			_childGroupExportIds?: number[];
-			_hiddenLabelStationExportIds?: number[];
-			_viewExportId?: number;
-		}[] = interchangeGroupsFile ? JSON.parse(await interchangeGroupsFile.async('string')) : [];
+		const [
+			rawProject,
+			rawTransitTypes,
+			rawStations,
+			rawLines,
+			rawRoutePoints,
+			rawAnchorPoints,
+			rawViews,
+			rawViewStations,
+			rawTunnelOrders,
+			rawCornerRadii,
+			rawTunnelSpacings,
+			rawInterchangeGroups
+		] = await Promise.all([
+			readJsonFile<RawProjectJson>(zip, 'project.json'),
+			readJsonFile<RawTransitTypeJson[]>(zip, 'transitTypes.json'),
+			readJsonFile<RawStationJson[]>(zip, 'stations.json'),
+			readJsonFile<RawLineJson[]>(zip, 'lines.json'),
+			readJsonFile<RawRoutePointJson[]>(zip, 'routePoints.json'),
+			readJsonFile<RawAnchorPointJson[]>(zip, 'anchorPoints.json', []),
+			readJsonFile<RawViewJson[]>(zip, 'views.json', []),
+			readJsonFile<RawViewStationJson[]>(zip, 'viewStations.json', []),
+			readJsonFile<{ tunnelKey: string; lineIds: number[]; _viewExportId?: number }[]>(
+				zip,
+				'tunnelOrders.json',
+				[]
+			),
+			readJsonFile<{ cornerKey: string; radius: number; _viewExportId?: number }[]>(
+				zip,
+				'cornerRadii.json',
+				[]
+			),
+			readJsonFile<{ tunnelKey: string; spacing: number; _viewExportId?: number }[]>(
+				zip,
+				'tunnelSpacings.json',
+				[]
+			),
+			readJsonFile<RawInterchangeGroupJson[]>(zip, 'interchangeGroups.json', [])
+		]);
 
 		return await db.transaction(
 			'rw',
@@ -156,37 +110,32 @@ export class ProjectImportService {
 			],
 			async () => {
 				let projectId: number;
+				const projectMeta = {
+					name: String(overrides?.name ?? rawProject.name ?? ''),
+					city: String(overrides?.city ?? rawProject.city ?? ''),
+					centerLat: finiteOr(rawProject.centerLat, 48.8566),
+					centerLng: finiteOr(rawProject.centerLng, 2.3522),
+					zoom: finiteOr(rawProject.zoom, 13),
+					updatedAt: new Date()
+				};
 
 				if (mode === 'update' && targetProjectId !== undefined) {
-					await this.deleteProjectData(targetProjectId);
+					await ProjectService.deleteProjectData(targetProjectId);
 					projectId = targetProjectId;
-					await db.projects.update(projectId, {
-						name: overrides?.name ?? rawProject.name ?? '',
-						city: overrides?.city ?? rawProject.city ?? '',
-						centerLat: rawProject.centerLat ?? 48.8566,
-						centerLng: rawProject.centerLng ?? 2.3522,
-						zoom: rawProject.zoom ?? 13,
-						updatedAt: new Date()
-					});
+					await db.projects.update(projectId, projectMeta);
 				} else {
-					const project: Project = {
-						name: overrides?.name ?? rawProject.name ?? '',
-						city: overrides?.city ?? rawProject.city ?? '',
-						centerLat: rawProject.centerLat ?? 48.8566,
-						centerLng: rawProject.centerLng ?? 2.3522,
-						zoom: rawProject.zoom ?? 13,
-						updatedAt: new Date()
-					};
-					projectId = (await db.projects.add(project)) as number;
+					projectId = (await db.projects.add(projectMeta as Project)) as number;
 				}
 
 				const ttExportToNew = new Map<number, number>();
+				const validShapes = ['circle', 'square', 'diamond', 'pill'];
 				for (const tt of rawTransitTypes) {
+					const iconShape = validShapes.includes(tt.iconShape) ? tt.iconShape : 'circle';
 					const newId = (await db.transitTypes.add({
 						projectId,
-						name: tt.name,
-						iconShape: tt.iconShape,
-						icon: tt.icon
+						name: String(tt.name ?? ''),
+						iconShape,
+						icon: sanitizeIcon(tt.icon)
 					} as TransitType)) as number;
 					ttExportToNew.set(tt._exportId, newId);
 				}
@@ -195,17 +144,17 @@ export class ProjectImportService {
 				for (const s of rawStations) {
 					const newId = (await db.stations.add({
 						projectId,
-						name: s.name,
-						subtitle: s.subtitle,
-						geoLat: s.geoLat,
-						geoLng: s.geoLng,
-						schematicX: s.schematicX,
-						schematicY: s.schematicY,
+						name: String(s.name ?? ''),
+						subtitle: typeof s.subtitle === 'string' ? s.subtitle : undefined,
+						geoLat: finiteOr(s.geoLat, 0),
+						geoLng: finiteOr(s.geoLng, 0),
+						schematicX: finiteOr(s.schematicX, 0),
+						schematicY: finiteOr(s.schematicY, 0),
 						labelDirection: s.labelDirection,
 						labelAnchor: s.labelAnchor,
 						subtitleAlign: s.subtitleAlign,
-						anchorDx: s.anchorDx,
-						anchorDy: s.anchorDy,
+						anchorDx: s.anchorDx !== undefined ? finiteOr(s.anchorDx, 14) : undefined,
+						anchorDy: s.anchorDy !== undefined ? finiteOr(s.anchorDy, 14) : undefined,
 						interchangeGroupId: s.interchangeGroupId
 					} as Station)) as number;
 					stationExportToNew.set(s._exportId, newId);
@@ -213,14 +162,19 @@ export class ProjectImportService {
 
 				const lineExportToNew = new Map<number, number>();
 				for (const l of rawLines) {
+					const transitTypeId = ttExportToNew.get(l._transitTypeExportId);
+					if (transitTypeId == null) continue;
 					const newId = (await db.lines.add({
 						projectId,
-						name: l.name,
-						transitTypeId: ttExportToNew.get(l._transitTypeExportId)!,
-						color: l.color,
-						zIndex: l.zIndex,
-						strokeWidth: l.strokeWidth,
-						dashPattern: l.dashPattern
+						name: String(l.name ?? ''),
+						transitTypeId,
+						color: sanitizeColor(l.color),
+						zIndex: finiteOr(l.zIndex, 0),
+						strokeWidth:
+							l.strokeWidth !== undefined
+								? Math.max(1, Math.min(24, finiteOr(l.strokeWidth, 4)))
+								: undefined,
+						dashPattern: sanitizeDashPattern(l.dashPattern)
 					} as Line)) as number;
 					lineExportToNew.set(l._exportId, newId);
 				}
@@ -229,48 +183,57 @@ export class ProjectImportService {
 				for (const v of rawViews) {
 					const newId = (await db.views.add({
 						projectId,
-						name: v.name,
-						hiddenLineIds: (v._hiddenLineExportIds ?? []).map(
-							(id: number) => lineExportToNew.get(id)!
-						),
-						hiddenStationIds: (v._hiddenStationExportIds ?? []).map(
-							(id: number) => stationExportToNew.get(id)!
-						)
+						name: String(v.name ?? ''),
+						hiddenLineIds: (v._hiddenLineExportIds ?? [])
+							.map((id: number) => lineExportToNew.get(id))
+							.filter((id): id is number => id != null),
+						hiddenStationIds: (v._hiddenStationExportIds ?? [])
+							.map((id: number) => stationExportToNew.get(id))
+							.filter((id): id is number => id != null)
 					} as View)) as number;
 					viewExportToNew.set(v._exportId, newId);
 				}
 
 				for (const rp of rawRoutePoints) {
+					const lineId = lineExportToNew.get(rp._lineExportId);
+					const stationId = stationExportToNew.get(rp._stationExportId);
+					if (lineId == null || stationId == null) continue;
 					await db.routePoints.add({
-						lineId: lineExportToNew.get(rp._lineExportId)!,
-						stationId: stationExportToNew.get(rp._stationExportId)!,
-						order: rp.order,
-						direction: rp.direction
+						lineId,
+						stationId,
+						order: finiteOr(rp.order, 0),
+						direction: rp.direction ?? 'both'
 					} as RoutePoint);
 				}
 
 				const anchorExportToNew = new Map<number, number>();
 				for (const ap of rawAnchorPoints) {
+					const lineId = lineExportToNew.get(ap._lineExportId);
+					if (lineId == null) continue;
+					const mappedViewId =
+						ap._viewExportId !== undefined ? viewExportToNew.get(ap._viewExportId) : undefined;
+					if (ap._viewExportId !== undefined && mappedViewId === undefined) continue;
 					const newId = (await db.anchorPoints.add({
-						lineId: lineExportToNew.get(ap._lineExportId)!,
-						schematicX: ap.schematicX,
-						schematicY: ap.schematicY,
-						order: ap.order,
-						viewId:
-							ap._viewExportId !== undefined ? viewExportToNew.get(ap._viewExportId) : undefined
+						lineId,
+						schematicX: finiteOr(ap.schematicX, 0),
+						schematicY: finiteOr(ap.schematicY, 0),
+						order: finiteOr(ap.order, 0),
+						viewId: mappedViewId
 					} as AnchorPoint)) as number;
 					if (ap._exportId != null) anchorExportToNew.set(ap._exportId, newId);
 				}
 
 				for (const e of rawTunnelOrders) {
-					const lineIds = e.lineIds
+					const lineIds = (e.lineIds ?? [])
 						.map((id) => lineExportToNew.get(id))
 						.filter((id): id is number => id != null);
 					if (lineIds.length === 0) continue;
+					const mappedViewId =
+						e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined;
+					if (e._viewExportId !== undefined && mappedViewId === undefined) continue;
 					await db.tunnelOrders.add({
 						projectId,
-						viewId:
-							e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined,
+						viewId: mappedViewId,
 						tunnelKey: remapSegmentKey(e.tunnelKey, stationExportToNew, anchorExportToNew),
 						lineIds,
 						updatedAt: Date.now()
@@ -278,55 +241,65 @@ export class ProjectImportService {
 				}
 
 				for (const e of rawTunnelSpacings) {
+					const mappedViewId =
+						e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined;
+					if (e._viewExportId !== undefined && mappedViewId === undefined) continue;
 					await db.tunnelSpacings.add({
 						projectId,
-						viewId:
-							e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined,
+						viewId: mappedViewId,
 						tunnelKey: remapSegmentKey(e.tunnelKey, stationExportToNew, anchorExportToNew),
-						spacing: e.spacing,
+						spacing: finiteOr(e.spacing, 12),
 						updatedAt: Date.now()
 					} as TunnelSpacingEntry);
 				}
 
 				for (const e of rawCornerRadii) {
+					const mappedViewId =
+						e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined;
+					if (e._viewExportId !== undefined && mappedViewId === undefined) continue;
 					await db.cornerRadii.add({
 						projectId,
-						viewId:
-							e._viewExportId !== undefined ? viewExportToNew.get(e._viewExportId) : undefined,
+						viewId: mappedViewId,
 						cornerKey: remapSegmentKey(e.cornerKey, stationExportToNew, anchorExportToNew),
-						radius: e.radius,
+						radius: finiteOr(e.radius, 0),
 						updatedAt: Date.now()
 					} as CornerRadiusEntry);
 				}
 
 				for (const vs of rawViewStations) {
+					const viewId = viewExportToNew.get(vs._viewExportId);
+					const stationId = stationExportToNew.get(vs._stationExportId);
+					if (viewId == null || stationId == null) continue;
 					await db.viewStations.add({
-						viewId: viewExportToNew.get(vs._viewExportId)!,
-						stationId: stationExportToNew.get(vs._stationExportId)!,
-						schematicX: vs.schematicX,
-						schematicY: vs.schematicY,
+						viewId,
+						stationId,
+						schematicX: finiteOr(vs.schematicX, 0),
+						schematicY: finiteOr(vs.schematicY, 0),
 						labelDirection: vs.labelDirection,
 						labelAnchor: vs.labelAnchor,
 						subtitleAlign: vs.subtitleAlign,
-						anchorDx: vs.anchorDx,
-						anchorDy: vs.anchorDy,
+						anchorDx: vs.anchorDx !== undefined ? finiteOr(vs.anchorDx, 14) : undefined,
+						anchorDy: vs.anchorDy !== undefined ? finiteOr(vs.anchorDy, 14) : undefined,
 						interchangeBadgeMode: vs.interchangeBadgeMode,
 						interchangeBadgeDirection: vs.interchangeBadgeDirection,
-						hiddenInterchangeLineIds: (vs._hiddenInterchangeLineExportIds ?? []).map(
-							(id: number) => lineExportToNew.get(id)!
-						),
+						hiddenInterchangeLineIds: (vs._hiddenInterchangeLineExportIds ?? [])
+							.map((id: number) => lineExportToNew.get(id))
+							.filter((id): id is number => id != null),
 						interchangeGroupId: vs.interchangeGroupId
 					} as ViewStation);
 				}
 
 				const groupExportToNew = new Map<number, number>();
+				const createdGroups: InterchangeGroup[] = [];
 				for (const g of rawInterchangeGroups) {
-					const newId = (await db.interchangeGroups.add({
+					const mappedViewId =
+						g._viewExportId !== undefined ? viewExportToNew.get(g._viewExportId) : undefined;
+					if (g._viewExportId !== undefined && mappedViewId === undefined) continue;
+					const record: InterchangeGroup = {
 						projectId,
-						viewId:
-							g._viewExportId !== undefined ? viewExportToNew.get(g._viewExportId) : undefined,
-						name: g.name,
-						style: g.style ?? 'narrow',
+						viewId: mappedViewId,
+						name: typeof g.name === 'string' ? g.name : undefined,
+						style: g.style === 'pill' ? 'pill' : 'narrow',
 						stationIds: (g._stationExportIds ?? [])
 							.map((id) => stationExportToNew.get(id))
 							.filter((id): id is number => id != null),
@@ -334,16 +307,29 @@ export class ProjectImportService {
 						hiddenLabelStationIds: (g._hiddenLabelStationExportIds ?? [])
 							.map((id) => stationExportToNew.get(id))
 							.filter((id): id is number => id != null)
-					} as InterchangeGroup)) as number;
+					};
+					const newId = (await db.interchangeGroups.add(record)) as number;
+					record.id = newId;
+					createdGroups.push(record);
 					groupExportToNew.set(g._exportId, newId);
 				}
 				for (const g of rawInterchangeGroups) {
 					const newId = groupExportToNew.get(g._exportId);
 					if (newId == null || !g._childGroupExportIds?.length) continue;
-					const remapped = g._childGroupExportIds
-						.map((cid) => groupExportToNew.get(cid))
-						.filter((cid): cid is number => cid != null);
-					await db.interchangeGroups.update(newId, { childGroupIds: remapped });
+					const parentObj = createdGroups.find((cg) => cg.id === newId);
+					if (!parentObj) continue;
+					const remapped: number[] = [];
+					for (const cid of g._childGroupExportIds) {
+						const mappedChild = groupExportToNew.get(cid);
+						if (mappedChild == null) continue;
+						if (!wouldCreateInterchangeCycle(createdGroups, newId, mappedChild)) {
+							remapped.push(mappedChild);
+							parentObj.childGroupIds = [...remapped];
+						}
+					}
+					if (remapped.length > 0) {
+						await db.interchangeGroups.update(newId, { childGroupIds: remapped });
+					}
 				}
 
 				await db.projects.update(projectId, { updatedAt: new Date() });
@@ -351,53 +337,5 @@ export class ProjectImportService {
 				return projectId;
 			}
 		);
-	}
-
-	private static async loadZip(buffer: ArrayBuffer): Promise<JSZip> {
-		const header = new Uint8Array(buffer.slice(0, 4));
-
-		if (this.magicEquals(header, WTPC_MAGIC)) {
-			const compressed = buffer.slice(4);
-			const decompressed = await this.gzipDecompress(compressed);
-			return await JSZip.loadAsync(decompressed);
-		}
-
-		if (this.magicEquals(header, ZIP_MAGIC)) {
-			return await JSZip.loadAsync(buffer);
-		}
-
-		throw new Error('Invalid project file: unrecognized format');
-	}
-
-	private static magicEquals(a: Uint8Array, b: Uint8Array): boolean {
-		return a.length === b.length && a.every((v, i) => v === b[i]);
-	}
-
-	private static async gzipDecompress(buffer: ArrayBuffer): Promise<ArrayBuffer> {
-		const blob = new Blob([buffer]);
-		const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
-		return new Response(stream).arrayBuffer();
-	}
-
-	private static async deleteProjectData(projectId: number): Promise<void> {
-		const lineKeys = await db.lines.where({ projectId }).primaryKeys();
-		const viewKeys = await db.views.where({ projectId }).primaryKeys();
-
-		if (lineKeys.length > 0) {
-			await db.routePoints.where('lineId').anyOf(lineKeys).delete();
-			await db.anchorPoints.where('lineId').anyOf(lineKeys).delete();
-		}
-		if (viewKeys.length > 0) {
-			await db.viewStations.where('viewId').anyOf(viewKeys).delete();
-		}
-		await db.tunnelOrders.where({ projectId }).delete();
-		await db.tunnelSpacings.where({ projectId }).delete();
-		await db.cornerRadii.where({ projectId }).delete();
-		await db.interchangeGroups.where({ projectId }).delete();
-
-		await db.lines.where({ projectId }).delete();
-		await db.transitTypes.where({ projectId }).delete();
-		await db.stations.where({ projectId }).delete();
-		await db.views.where({ projectId }).delete();
 	}
 }

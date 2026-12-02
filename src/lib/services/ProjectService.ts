@@ -35,6 +35,27 @@ export class ProjectService {
 		return newProjectId!;
 	}
 
+	static async deleteProjectData(id: number): Promise<void> {
+		const lineKeys = await db.lines.where({ projectId: id }).primaryKeys();
+		const viewKeys = await db.views.where({ projectId: id }).primaryKeys();
+
+		if (lineKeys.length > 0) {
+			await db.routePoints.where('lineId').anyOf(lineKeys).delete();
+			await db.anchorPoints.where('lineId').anyOf(lineKeys).delete();
+		}
+		if (viewKeys.length > 0) {
+			await db.viewStations.where('viewId').anyOf(viewKeys).delete();
+		}
+		await db.tunnelOrders.where({ projectId: id }).delete();
+		await db.tunnelSpacings.where({ projectId: id }).delete();
+		await db.cornerRadii.where({ projectId: id }).delete();
+		await db.interchangeGroups.where({ projectId: id }).delete();
+		await db.lines.where({ projectId: id }).delete();
+		await db.transitTypes.where({ projectId: id }).delete();
+		await db.stations.where({ projectId: id }).delete();
+		await db.views.where({ projectId: id }).delete();
+	}
+
 	static async deleteProject(id: number): Promise<void> {
 		await db.transaction(
 			'rw',
@@ -53,20 +74,7 @@ export class ProjectService {
 				db.interchangeGroups
 			],
 			async () => {
-				const lineKeys = await db.lines.where({ projectId: id }).primaryKeys();
-				const viewKeys = await db.views.where({ projectId: id }).primaryKeys();
-
-				await db.routePoints.where('lineId').anyOf(lineKeys).delete();
-				await db.anchorPoints.where('lineId').anyOf(lineKeys).delete();
-				await db.viewStations.where('viewId').anyOf(viewKeys).delete();
-				await db.tunnelOrders.where({ projectId: id }).delete();
-				await db.tunnelSpacings.where({ projectId: id }).delete();
-				await db.cornerRadii.where({ projectId: id }).delete();
-				await db.interchangeGroups.where({ projectId: id }).delete();
-				await db.lines.where({ projectId: id }).delete();
-				await db.transitTypes.where({ projectId: id }).delete();
-				await db.stations.where({ projectId: id }).delete();
-				await db.views.where({ projectId: id }).delete();
+				await this.deleteProjectData(id);
 				await db.projects.delete(id);
 			}
 		);

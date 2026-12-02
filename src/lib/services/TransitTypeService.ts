@@ -1,4 +1,5 @@
 import { db } from './Database';
+import { LineService } from './LineService';
 import type { TransitType } from '../types';
 
 export class TransitTypeService {
@@ -26,15 +27,25 @@ export class TransitTypeService {
 	}
 
 	static async deleteType(id: number): Promise<void> {
-		// Do not allow deleting if lines are using it, or cascade.
-		// For simplicity here, we cascade delete lines using this type.
-		const linesUsingIt = await db.lines.where({ transitTypeId: id }).toArray();
-		const lineIds = linesUsingIt.map((l) => l.id!);
-
-		await db.transaction('rw', db.transitTypes, db.lines, db.routePoints, async () => {
-			await db.routePoints.where('lineId').anyOf(lineIds).delete();
-			await db.lines.where('transitTypeId').equals(id).delete();
-			await db.transitTypes.delete(id);
-		});
+		await db.transaction(
+			'rw',
+			[
+				db.transitTypes,
+				db.lines,
+				db.routePoints,
+				db.anchorPoints,
+				db.views,
+				db.viewStations,
+				db.tunnelOrders
+			],
+			async () => {
+				const linesUsingIt = await db.lines.where({ transitTypeId: id }).toArray();
+				const lineIds = linesUsingIt.map((l) => l.id).filter((lid): lid is number => lid != null);
+				if (lineIds.length > 0) {
+					await LineService.deleteLines(lineIds);
+				}
+				await db.transitTypes.delete(id);
+			}
+		);
 	}
 }

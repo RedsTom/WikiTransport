@@ -69,15 +69,33 @@ export class InterchangeGroupService {
 	static async removeStationFromAll(projectId: number, stationId: number): Promise<void> {
 		await db.transaction('rw', db.interchangeGroups, async () => {
 			const groups = await db.interchangeGroups.where({ projectId }).toArray();
+			const deletedGroupIds = new Set<number>();
 			for (const g of groups) {
 				if (g.id == null) continue;
 				const hasStation = g.stationIds.includes(stationId);
 				const hasHidden = g.hiddenLabelStationIds.includes(stationId);
 				if (!hasStation && !hasHidden) continue;
-				await db.interchangeGroups.update(g.id, {
-					stationIds: g.stationIds.filter((sid) => sid !== stationId),
-					hiddenLabelStationIds: g.hiddenLabelStationIds.filter((sid) => sid !== stationId)
-				});
+				const nextStations = g.stationIds.filter((sid) => sid !== stationId);
+				const nextHidden = g.hiddenLabelStationIds.filter((sid) => sid !== stationId);
+				if (nextStations.length + g.childGroupIds.length < 2) {
+					deletedGroupIds.add(g.id);
+					await db.interchangeGroups.delete(g.id);
+				} else {
+					await db.interchangeGroups.update(g.id, {
+						stationIds: nextStations,
+						hiddenLabelStationIds: nextHidden
+					});
+				}
+			}
+			if (deletedGroupIds.size > 0) {
+				for (const g of groups) {
+					if (g.id == null || deletedGroupIds.has(g.id)) continue;
+					if (g.childGroupIds.some((cid) => deletedGroupIds.has(cid))) {
+						await db.interchangeGroups.update(g.id, {
+							childGroupIds: g.childGroupIds.filter((cid) => !deletedGroupIds.has(cid))
+						});
+					}
+				}
 			}
 		});
 	}

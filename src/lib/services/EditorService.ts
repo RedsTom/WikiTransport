@@ -1,6 +1,7 @@
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { EditorState } from '$lib/store/editor.svelte';
-import type { InterchangeStyle, Station, ViewStation } from '$lib/types';
+import type { Station, ViewStation } from '$lib/types';
+import { db } from './Database';
 import { StationService } from './StationService';
 import { LineService } from './LineService';
 import { ViewService } from './ViewService';
@@ -10,16 +11,10 @@ import { CornerRadiusService } from './CornerRadiusService';
 import { InterchangeGroupService } from './InterchangeGroupService';
 import { ViewStationService } from './ViewStationService';
 import { AnchorPointService } from './AnchorPointService';
-import { wouldCreateInterchangeCycle } from '$lib/utils/interchange-links';
+import { EditorInterchangeService } from './EditorInterchangeService';
+import { distToSegment } from '$lib/utils/schematic';
 
-/**
- * Orchestrates multi-entity business operations on the editor state.
- * Keeps the store focused on state management and derived values.
- */
 export class EditorService {
-	/**
-	 * Load all data for a project: transit types, lines, stations, route points, anchors, and views.
-	 */
 	static async reloadAll(state: EditorState): Promise<void> {
 		await state.loadTransitTypes();
 		await state.loadLines();
@@ -27,16 +22,20 @@ export class EditorService {
 		await state.loadRoutePoints();
 		await state.loadAnchorPoints(state.activeViewId ?? undefined);
 		await state.loadViews();
+		if (state.activeViewId !== null) {
+			state.viewStations = await ViewStationService.getForView(state.activeViewId);
+		} else {
+			state.viewStations = [];
+		}
 		await state.loadTunnelOrders();
 		await state.loadTunnelSpacings();
 		await state.loadCornerRadii();
 		await state.loadInterchangeGroups();
 	}
 
-	/**
-	 * Switch the active view and load its view stations and anchors.
-	 */
 	static async switchToView(state: EditorState, viewId: number | null): Promise<void> {
+		await state.flushSpacingWrites();
+		await state.flushRadiusWrites();
 		state.activeViewId = viewId;
 		if (viewId !== null) {
 			state.viewStations = await ViewStationService.getForView(viewId);
@@ -50,67 +49,120 @@ export class EditorService {
 		await state.loadInterchangeGroups();
 	}
 
-	/**
-	 * Create a new view by cloning the current state (stations, anchors, visibility).
-	 */
 	static async createView(state: EditorState, name: string): Promise<number> {
 		const projectId = state.project?.id;
 		if (!projectId) throw new Error('No project loaded');
+		await state.flushSpacingWrites();
+		await state.flushRadiusWrites();
+
 		const hiddenLineIds = [...state.effectiveHiddenLineIds];
-		const viewId = await ViewService.create(projectId, name, hiddenLineIds, []);
+		const hiddenStationIds = [...(state.activeView?.hiddenStationIds ?? [])];
+		const lineIds = state.lines.map((l) => l.id).filter((id): id is number => id != null);
+		const sourceViewId = state.activeViewId ?? undefined;
 
-		for (const s of state.stations) {
-			if (!s.id) continue;
-			await ViewStationService.setPosition(
-				viewId,
-				s.id,
-				s.schematicX,
-				s.schematicY,
-				s.labelDirection,
-				s.labelAnchor,
-				s.subtitleAlign,
-				s.anchorDx,
-				s.anchorDy
-			);
-		}
+		const viewId = await db.transaction(
+			'rw',
+			[
+				db.views,
+				db.viewStations,
+				db.anchorPoints,
+				db.tunnelOrders,
+				db.tunnelSpacings,
+				db.cornerRadii,
+				db.interchangeGroups,
+				db.stations
+			],
+			async () => {
+				const newViewId = await ViewService.create(
+					projectId,
+					name,
+					hiddenLineIds,
+					hiddenStationIds
+				);
 
-		const globalAnchors = await AnchorPointService.getAllForView();
-		for (const ap of globalAnchors) {
-			await AnchorPointService.create(ap.lineId, ap.schematicX, ap.schematicY, ap.order, viewId);
-		}
+				for (const s of state.stations) {
+					if (!s.id) continue;
+					const pos = state.stationPosition(s);
+					await ViewStationService.updateViewStation(newViewId, s.id, {
+						schematicX: pos.x,
+						schematicY: pos.y,
+						labelDirection: state.stationLabelDirection(s),
+						labelAnchor: state.stationLabelAnchor(s),
+						subtitleAlign: state.stationSubtitleAlign(s),
+						anchorDx: state.stationAnchorDx(s),
+						anchorDy: state.stationAnchorDy(s),
+						interchangeBadgeMode: state.stationInterchangeBadgeMode(s),
+						interchangeBadgeDirection: state.stationInterchangeBadgeDirection(s),
+						hiddenInterchangeLineIds: [...state.stationHiddenInterchangeLineIds(s)]
+					});
+				}
 
-		const globalOrders = await TunnelOrderService.getGlobal(projectId);
-		for (const entry of globalOrders) {
-			await TunnelOrderService.set(projectId, entry.tunnelKey, entry.lineIds, viewId);
-		}
+				const sourceAnchors = await AnchorPointService.getForLines(lineIds, sourceViewId);
+				for (const ap of sourceAnchors) {
+					await AnchorPointService.create(
+						ap.lineId,
+						ap.schematicX,
+						ap.schematicY,
+						ap.order,
+						newViewId
+					);
+				}
 
-		const globalSpacings = await TunnelSpacingService.getGlobal(projectId);
-		for (const entry of globalSpacings) {
-			await TunnelSpacingService.set(projectId, entry.tunnelKey, entry.spacing, viewId);
-		}
+				const sourceOrders =
+					sourceViewId !== undefined
+						? await TunnelOrderService.getForView(projectId, sourceViewId)
+						: await TunnelOrderService.getGlobal(projectId);
+				for (const entry of sourceOrders) {
+					await TunnelOrderService.set(projectId, entry.tunnelKey, entry.lineIds, newViewId);
+				}
 
-		const globalCorners = await CornerRadiusService.getGlobal(projectId);
-		for (const entry of globalCorners) {
-			await CornerRadiusService.set(projectId, entry.cornerKey, entry.radius, viewId);
-		}
+				const sourceSpacings =
+					sourceViewId !== undefined
+						? await TunnelSpacingService.getForView(projectId, sourceViewId)
+						: await TunnelSpacingService.getGlobal(projectId);
+				for (const entry of sourceSpacings) {
+					await TunnelSpacingService.set(projectId, entry.tunnelKey, entry.spacing, newViewId);
+				}
 
-		await InterchangeGroupService.cloneGlobalToView(projectId, viewId);
+				const sourceCorners =
+					sourceViewId !== undefined
+						? await CornerRadiusService.getForView(projectId, sourceViewId)
+						: await CornerRadiusService.getGlobal(projectId);
+				for (const entry of sourceCorners) {
+					await CornerRadiusService.set(projectId, entry.cornerKey, entry.radius, newViewId);
+				}
+
+				await InterchangeGroupService.cloneGlobalToView(projectId, newViewId);
+				return newViewId;
+			}
+		);
 
 		await state.loadViews();
 		await this.switchToView(state, viewId);
 		return viewId;
 	}
 
-	/**
-	 * Delete a view and clean up associated anchor points and view stations.
-	 */
 	static async deleteView(state: EditorState, viewId: number): Promise<void> {
-		await AnchorPointService.deleteForView(viewId);
-		await ViewService.delete(viewId);
-		await TunnelOrderService.removeForView(viewId);
-		await TunnelSpacingService.removeForView(viewId);
-		await CornerRadiusService.removeForView(viewId);
-		await InterchangeGroupService.removeForView(viewId);
+		await db.transaction(
+			'rw',
+			[
+				db.anchorPoints,
+				db.views,
+				db.viewStations,
+				db.tunnelOrders,
+				db.tunnelSpacings,
+				db.cornerRadii,
+				db.interchangeGroups
+			],
+			async () => {
+				await AnchorPointService.deleteForView(viewId);
+				await ViewService.delete(viewId);
+				await TunnelOrderService.removeForView(viewId);
+				await TunnelSpacingService.removeForView(viewId);
+				await CornerRadiusService.removeForView(viewId);
+				await InterchangeGroupService.removeForView(viewId);
+			}
+		);
 		if (state.activeViewId === viewId) {
 			state.activeViewId = null;
 			state.viewStations = [];
@@ -118,9 +170,38 @@ export class EditorService {
 		await state.loadViews();
 	}
 
-	/**
-	 * Update a station's position (and optional properties) in either global or view mode.
-	 */
+	static applyViewStationsInMemory(
+		state: EditorState,
+		viewId: number,
+		ids: number[],
+		updates: Partial<ViewStation>
+	) {
+		const additions: ViewStation[] = [];
+		for (const sid of ids) {
+			const existing = state.viewStations.find(
+				(vs) => vs.viewId === viewId && vs.stationId === sid
+			);
+			if (existing) {
+				Object.assign(existing, updates);
+			} else {
+				const station = state.stations.find((s) => s.id === sid);
+				if (station) {
+					additions.push({
+						id: undefined,
+						viewId,
+						stationId: sid,
+						schematicX: updates.schematicX ?? station.schematicX,
+						schematicY: updates.schematicY ?? station.schematicY,
+						...updates
+					} as ViewStation);
+				}
+			}
+		}
+		if (additions.length > 0) {
+			state.viewStations = [...state.viewStations, ...additions];
+		}
+	}
+
 	static async updateViewStationPosition(
 		state: EditorState,
 		stationId: number,
@@ -133,24 +214,17 @@ export class EditorService {
 		anchorDy?: number
 	) {
 		try {
+			const changes: Record<string, unknown> = { schematicX, schematicY };
+			if (labelDirection !== undefined) changes.labelDirection = labelDirection;
+			if (labelAnchor !== undefined) changes.labelAnchor = labelAnchor;
+			if (subtitleAlign !== undefined) changes.subtitleAlign = subtitleAlign;
+			if (anchorDx !== undefined) changes.anchorDx = anchorDx;
+			if (anchorDy !== undefined) changes.anchorDy = anchorDy;
+
 			if (state.isGlobalView) {
-				const changes: Record<string, unknown> = { schematicX, schematicY };
-				if (labelDirection !== undefined) changes.labelDirection = labelDirection;
-				if (labelAnchor !== undefined) changes.labelAnchor = labelAnchor;
-				if (subtitleAlign !== undefined) changes.subtitleAlign = subtitleAlign;
-				if (anchorDx !== undefined) changes.anchorDx = anchorDx;
-				if (anchorDy !== undefined) changes.anchorDy = anchorDy;
 				await StationService.updateStation(stationId, changes as Partial<Station>);
 				const st = state.stations.find((s) => s.id === stationId);
-				if (st) {
-					st.schematicX = schematicX;
-					st.schematicY = schematicY;
-					if (labelDirection !== undefined) st.labelDirection = labelDirection;
-					if (labelAnchor !== undefined) st.labelAnchor = labelAnchor;
-					if (subtitleAlign !== undefined) st.subtitleAlign = subtitleAlign;
-					if (anchorDx !== undefined) st.anchorDx = anchorDx;
-					if (anchorDy !== undefined) st.anchorDy = anchorDy;
-				}
+				if (st) Object.assign(st, changes);
 			} else if (state.activeViewId !== null) {
 				await ViewStationService.setPosition(
 					state.activeViewId,
@@ -163,37 +237,18 @@ export class EditorService {
 					anchorDx,
 					anchorDy
 				);
-				const existing = state.viewStations.find(
-					(vs) => vs.viewId === state.activeViewId && vs.stationId === stationId
+				this.applyViewStationsInMemory(
+					state,
+					state.activeViewId,
+					[stationId],
+					changes as Partial<ViewStation>
 				);
-				const vsUpdates: Record<string, unknown> = { schematicX, schematicY };
-				if (labelDirection !== undefined) vsUpdates.labelDirection = labelDirection;
-				if (labelAnchor !== undefined) vsUpdates.labelAnchor = labelAnchor;
-				if (subtitleAlign !== undefined) vsUpdates.subtitleAlign = subtitleAlign;
-				if (anchorDx !== undefined) vsUpdates.anchorDx = anchorDx;
-				if (anchorDy !== undefined) vsUpdates.anchorDy = anchorDy;
-				if (existing) {
-					Object.assign(existing, vsUpdates);
-				} else {
-					state.viewStations = [
-						...state.viewStations,
-						{
-							id: undefined,
-							viewId: state.activeViewId,
-							stationId,
-							...vsUpdates
-						} as unknown as ViewStation
-					];
-				}
 			}
 		} catch (err) {
 			console.error('EditorService.updateViewStationPosition failed', err);
 		}
 	}
 
-	/**
-	 * Toggle line visibility in either global or view mode.
-	 */
 	static async toggleLineVisibility(state: EditorState, id: number) {
 		if (state.isGlobalView) {
 			const next = new SvelteSet(state.hiddenLineIds);
@@ -215,33 +270,87 @@ export class EditorService {
 		}
 	}
 
-	/**
-	 * Delete a station and reset selection.
-	 */
 	static async deleteStation(state: EditorState, id: number): Promise<void> {
-		await StationService.deleteStation(id);
-		if (state.project?.id != null) {
-			await InterchangeGroupService.removeStationFromAll(state.project.id, id);
-		}
+		await this.deleteStations(state, [id]);
+	}
+
+	static async deleteStations(state: EditorState, ids: number[]): Promise<void> {
+		if (ids.length === 0) return;
+		await StationService.deleteStations(ids);
 		state.clearSelection();
 		await state.loadStations();
 		await state.loadRoutePoints();
+		await state.loadViews();
+		if (state.activeViewId !== null) {
+			state.viewStations = await ViewStationService.getForView(state.activeViewId);
+		}
 		await state.loadInterchangeGroups();
 	}
 
-	/**
-	 * Delete a line and reset selection.
-	 */
 	static async deleteLine(state: EditorState, id: number): Promise<void> {
 		await LineService.deleteLine(id);
-		state.selectedLineId = null;
+		if (state.selectedLineId === id) state.selectedLineId = null;
 		await state.loadLines();
 		await state.loadRoutePoints();
+		await state.loadAnchorPoints(state.activeViewId ?? undefined);
+		await state.loadViews();
+		if (state.activeViewId !== null) {
+			state.viewStations = await ViewStationService.getForView(state.activeViewId);
+		}
+		await state.loadTunnelOrders();
 	}
 
-	/**
-	 * Update an anchor point's position and reload.
-	 */
+	static async reorderLineStations(
+		state: EditorState,
+		lineId: number | undefined,
+		items: { id?: number; stationId: number }[]
+	): Promise<void> {
+		const rpUpdates = items
+			.map((item, idx) => (item.id !== undefined ? { id: item.id, order: idx } : null))
+			.filter((u): u is { id: number; order: number } => u !== null);
+		await StationService.updateRoutePointOrders(rpUpdates);
+
+		if (lineId != null && items.length >= 2) {
+			const anchors = await AnchorPointService.getForLine(lineId, state.activeViewId ?? undefined);
+			const stationIds = items
+				.map((item) => item.stationId)
+				.filter((sid): sid is number => sid != null);
+			const segAnchors = new SvelteMap<number, typeof anchors>();
+			for (const ap of anchors) {
+				let bestSeg = -1;
+				let bestDist = Infinity;
+				for (let i = 0; i < stationIds.length - 1; i++) {
+					const stA = state.stationMap.get(stationIds[i]);
+					const stB = state.stationMap.get(stationIds[i + 1]);
+					if (!stA || !stB) continue;
+					const posA = state.stationPosition(stA);
+					const posB = state.stationPosition(stB);
+					const dist = distToSegment(ap.schematicX, ap.schematicY, posA.x, posA.y, posB.x, posB.y);
+					if (dist < bestDist) {
+						bestSeg = i;
+						bestDist = dist;
+					}
+				}
+				if (bestSeg >= 0) {
+					if (!segAnchors.has(bestSeg)) segAnchors.set(bestSeg, []);
+					segAnchors.get(bestSeg)!.push(ap);
+				}
+			}
+			const anchorUpdates: { id: number; order: number }[] = [];
+			for (const [segIdx, group] of segAnchors) {
+				group.sort((a, b) => a.order - b.order);
+				for (let i = 0; i < group.length; i++) {
+					if (group[i].id != null) {
+						anchorUpdates.push({ id: group[i].id!, order: segIdx + (i + 1) / (group.length + 1) });
+					}
+				}
+			}
+			await AnchorPointService.updateOrders(anchorUpdates);
+		}
+		await state.loadRoutePoints();
+		await state.loadAnchorPoints(state.activeViewId ?? undefined);
+	}
+
 	static async updateAnchorPosition(
 		state: EditorState,
 		id: number,
@@ -256,164 +365,35 @@ export class EditorService {
 		}
 	}
 
-	/**
-	 * Delete an anchor point and reset selection.
-	 */
 	static async deleteAnchor(state: EditorState, id: number): Promise<void> {
 		await AnchorPointService.delete(id);
 		state.clearAnchorSelection();
 		await state.loadAnchorPoints(state.activeViewId ?? undefined);
 	}
 
-	static async createInterchangeGroup(
-		state: EditorState,
-		stationIds: number[],
-		options?: { name?: string; style?: InterchangeStyle; childGroupIds?: number[] }
-	): Promise<number | null> {
-		const projectId = state.project?.id;
-		if (!projectId) return null;
-		const viewId = state.isGlobalView ? undefined : (state.activeViewId ?? undefined);
-		const id = await InterchangeGroupService.create(projectId, stationIds, {
-			viewId,
-			name: options?.name,
-			style: options?.style ?? 'narrow',
-			childGroupIds: options?.childGroupIds ?? []
-		});
-		await state.loadInterchangeGroups();
-		state.selectInterchangeGroup(id);
-		return id;
-	}
+	static createInterchangeGroup =
+		EditorInterchangeService.createInterchangeGroup.bind(EditorInterchangeService);
+	static addStationToInterchange =
+		EditorInterchangeService.addStationToInterchange.bind(EditorInterchangeService);
+	static removeStationFromInterchange =
+		EditorInterchangeService.removeStationFromInterchange.bind(EditorInterchangeService);
+	static nestInterchangeGroup =
+		EditorInterchangeService.nestInterchangeGroup.bind(EditorInterchangeService);
+	static unnestInterchangeGroup =
+		EditorInterchangeService.unnestInterchangeGroup.bind(EditorInterchangeService);
+	static setInterchangeStyle =
+		EditorInterchangeService.setInterchangeStyle.bind(EditorInterchangeService);
+	static setInterchangeName =
+		EditorInterchangeService.setInterchangeName.bind(EditorInterchangeService);
+	static toggleInterchangeStationLabel =
+		EditorInterchangeService.toggleInterchangeStationLabel.bind(EditorInterchangeService);
+	static deleteInterchangeGroup =
+		EditorInterchangeService.deleteInterchangeGroup.bind(EditorInterchangeService);
+	static groupStationsAsInterchange =
+		EditorInterchangeService.groupStationsAsInterchange.bind(EditorInterchangeService);
+	static ungroupStationsFromInterchange =
+		EditorInterchangeService.ungroupStationsFromInterchange.bind(EditorInterchangeService);
 
-	static async addStationToInterchange(
-		state: EditorState,
-		groupId: number,
-		stationId: number
-	): Promise<void> {
-		const group = state.interchangeGroupMap.get(groupId);
-		if (!group || group.stationIds.includes(stationId)) return;
-		await InterchangeGroupService.update(groupId, {
-			stationIds: [...group.stationIds, stationId]
-		});
-		await state.loadInterchangeGroups();
-	}
-
-	static async removeStationFromInterchange(
-		state: EditorState,
-		groupId: number,
-		stationId: number
-	): Promise<void> {
-		const group = state.interchangeGroupMap.get(groupId);
-		if (!group) return;
-		await InterchangeGroupService.update(groupId, {
-			stationIds: group.stationIds.filter((sid) => sid !== stationId),
-			hiddenLabelStationIds: group.hiddenLabelStationIds.filter((sid) => sid !== stationId)
-		});
-		await state.loadInterchangeGroups();
-	}
-
-	static async nestInterchangeGroup(
-		state: EditorState,
-		parentId: number,
-		childId: number
-	): Promise<void> {
-		const parent = state.interchangeGroupMap.get(parentId);
-		if (!parent || parent.childGroupIds.includes(childId)) return;
-		if (wouldCreateInterchangeCycle(state.interchangeGroups, parentId, childId)) return;
-		await InterchangeGroupService.update(parentId, {
-			childGroupIds: [...parent.childGroupIds, childId]
-		});
-		await state.loadInterchangeGroups();
-	}
-
-	static async unnestInterchangeGroup(
-		state: EditorState,
-		parentId: number,
-		childId: number
-	): Promise<void> {
-		const parent = state.interchangeGroupMap.get(parentId);
-		if (!parent) return;
-		await InterchangeGroupService.update(parentId, {
-			childGroupIds: parent.childGroupIds.filter((cid) => cid !== childId)
-		});
-		await state.loadInterchangeGroups();
-	}
-
-	static async setInterchangeStyle(
-		state: EditorState,
-		groupId: number,
-		style: InterchangeStyle
-	): Promise<void> {
-		await InterchangeGroupService.update(groupId, { style });
-		await state.loadInterchangeGroups();
-	}
-
-	static async setInterchangeName(
-		state: EditorState,
-		groupId: number,
-		name: string
-	): Promise<void> {
-		await InterchangeGroupService.update(groupId, { name: name.trim() || undefined });
-		await state.loadInterchangeGroups();
-	}
-
-	static async toggleInterchangeStationLabel(
-		state: EditorState,
-		groupId: number,
-		stationId: number
-	): Promise<void> {
-		const group = state.interchangeGroupMap.get(groupId);
-		if (!group) return;
-		const isHidden = group.hiddenLabelStationIds.includes(stationId);
-		const next = isHidden
-			? group.hiddenLabelStationIds.filter((sid) => sid !== stationId)
-			: [...group.hiddenLabelStationIds, stationId];
-		await InterchangeGroupService.update(groupId, { hiddenLabelStationIds: next });
-		await state.loadInterchangeGroups();
-	}
-
-	static async deleteInterchangeGroup(state: EditorState, groupId: number): Promise<void> {
-		await InterchangeGroupService.delete(groupId);
-		if (state.selectedInterchangeGroupId === groupId) {
-			state.selectedInterchangeGroupId = null;
-			if (state.rightTab === 'interchange') state.rightTab = null;
-		}
-		await state.loadInterchangeGroups();
-	}
-
-	static async groupStationsAsInterchange(state: EditorState, stationIds: number[]): Promise<void> {
-		const uniqueIds = [...new Set(stationIds)];
-		if (uniqueIds.length < 2) return;
-		await this.createInterchangeGroup(state, uniqueIds);
-	}
-
-	static async ungroupStationsFromInterchange(
-		state: EditorState,
-		stationIds: number[]
-	): Promise<void> {
-		const idSet = new Set(stationIds);
-		for (const g of state.interchangeGroups) {
-			if (g.id == null) continue;
-			if (!g.stationIds.some((sid) => idSet.has(sid))) continue;
-			const nextStations = g.stationIds.filter((sid) => !idSet.has(sid));
-			const nextHidden = g.hiddenLabelStationIds.filter((sid) => !idSet.has(sid));
-			if (nextStations.length + g.childGroupIds.length < 2) {
-				await InterchangeGroupService.delete(g.id);
-				if (state.selectedInterchangeGroupId === g.id) {
-					state.selectedInterchangeGroupId = null;
-				}
-			} else {
-				await InterchangeGroupService.update(g.id, {
-					stationIds: nextStations,
-					hiddenLabelStationIds: nextHidden
-				});
-			}
-		}
-		await state.loadInterchangeGroups();
-	}
-
-	/**
-	 * Deselect all selected entities.
-	 */
 	static deselectAll(state: EditorState) {
 		state.selectedLineId = null;
 		state.clearSelection();
