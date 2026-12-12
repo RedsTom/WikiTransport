@@ -35,6 +35,29 @@
 			rel="stylesheet"
 		/>
 
+		<script>
+			window.dataLayer = window.dataLayer || [];
+			function gtag() {
+				dataLayer.push(arguments);
+			}
+			window.gtag = gtag;
+			var storedConsent = null;
+			try {
+				storedConsent = localStorage.getItem('wikitransport_analytics_consent');
+			} catch {
+				storedConsent = null;
+			}
+			var analyticsStorage = storedConsent === 'denied' ? 'denied' : 'granted';
+			gtag('consent', 'default', {
+				analytics_storage: analyticsStorage,
+				ad_storage: 'denied',
+				ad_user_data: 'denied',
+				ad_personalization: 'denied'
+			});
+			gtag('js', new Date());
+		</script>
+		<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KTCNQSTC"></script>
+
 		%sveltekit.head%
 
 		<!-- favicon -->

@@ -2,6 +2,7 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { page } from '$app/state';
 	import { useLocale } from '$lib/locale.svelte';
+	import { CookieBanner } from '$lib/components/ui';
 	import '$lib/components/ui/m3.css';
 	import './layout.css';
 	import './theme.css';
@@ -30,5 +31,6 @@
 {#key useLocale()}
 	<div class="min-h-screen bg-surface font-sans text-on-surface">
 		{@render children()}
+		<CookieBanner />
 	</div>
 {/key}

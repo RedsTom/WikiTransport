@@ -226,5 +226,9 @@
 	"interchange_add_station": "グループに駅を追加",
 	"interchange_empty": "駅をリンクして乗り換えコネクタを描画します。",
 	"interchange_remove_station": "グループから削除",
-	"language_select": "言語"
+	"language_select": "言語",
+	"cookie_consent_title": "Cookie",
+	"cookie_consent_message": "統計目的のみで Google Analytics を使用しています。",
+	"cookie_consent_accept": "同意する",
+	"cookie_consent_decline": "拒否する"
 }

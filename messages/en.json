@@ -226,5 +226,9 @@
 	"interchange_add_station": "Add station to group",
 	"interchange_empty": "Link stations to draw transfer connectors.",
 	"interchange_remove_station": "Remove from group",
-	"language_select": "Language"
+	"language_select": "Language",
+	"cookie_consent_title": "Cookies",
+	"cookie_consent_message": "We use Google Analytics for statistical purposes only.",
+	"cookie_consent_accept": "Accept",
+	"cookie_consent_decline": "Decline"
 }

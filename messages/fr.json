@@ -226,5 +226,9 @@
 	"interchange_add_station": "Ajouter une station au groupe",
 	"interchange_empty": "Reliez des stations pour tracer une correspondance.",
 	"interchange_remove_station": "Retirer du groupe",
-	"language_select": "Langue"
+	"language_select": "Langue",
+	"cookie_consent_title": "Cookies",
+	"cookie_consent_message": "Nous utilisons Google Analytics à des fins statistiques uniquement.",
+	"cookie_consent_accept": "Accepter",
+	"cookie_consent_decline": "Refuser"
 }

@@ -14,3 +14,4 @@ export { default as NumberInput } from './NumberInput.svelte';
 export { default as StationSelector } from './StationSelector.svelte';
 export { default as ModeButton } from './ModeButton.svelte';
 export { default as LinePicker } from './LinePicker.svelte';
+export { default as CookieBanner } from './CookieBanner.svelte';
