@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.18.0-beta (2026-12-12)
+
+**EN:** Google Analytics & cookie consent banner
+
+- Integrated Google Analytics (`GTM-KTCNQSTC`) with Google Consent Mode v2 (`analytics_storage` granted by default unless declined; advertising parameters always denied)
+- Added a discreet bottom-left cookie consent banner on first visit with Accept and Decline actions persisted in `localStorage`
+- Added English, French, and Japanese translations and a new Privacy & Cookies guide section
+
+**FR:** Google Analytics et bandeau de cookies
+
+- Intégration de Google Analytics (`GTM-KTCNQSTC`) avec Google Consent Mode v2 (`analytics_storage` autorisé par défaut sauf refus ; paramètres publicitaires toujours refusés)
+- Ajout d'un widget de cookies discret en bas à gauche à la première visite avec les boutons Accepter et Refuser mémorisés dans `localStorage`
+- Ajout des traductions en français, anglais et japonais ainsi que d'une nouvelle section Confidentialité et cookies dans le guide
+
 ## 0.17.0-beta (2026-12-02)
 
 **EN:** Japanese language, new language selector & stability audit
