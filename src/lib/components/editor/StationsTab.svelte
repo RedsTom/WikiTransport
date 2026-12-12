@@ -9,7 +9,7 @@
 	} from '$lib/utils/interchange-links';
 	import type { InterchangeGroup } from '$lib/types';
 
-	import { TextField, IconButton, Tooltip } from '$lib/components/ui';
+	import { TextField, IconButton, Tooltip, Icon } from '$lib/components/ui';
 
 	let stationSearch = $state('');
 
@@ -77,7 +77,7 @@
 		tabindex="0"
 		onkeydown={(e) => e.key === 'Enter' && selectGroup(group.id!)}
 	>
-		<span class="material-symbols-outlined shrink-0 text-sm text-primary">hub</span>
+		<Icon name="hub" class="size-4 shrink-0 text-primary" />
 		<span class="flex-1 truncate text-sm font-medium">{groupLabel(group)}</span>
 		<span class="rounded bg-surface-variant px-1.5 py-0.5 text-[10px] text-on-surface-variant">
 			{group.style === 'pill' ? m.interchange_style_pill() : m.interchange_style_narrow()}
@@ -100,7 +100,7 @@
 		</h3>
 		<Tooltip text={m.interchange_new()}>
 			<IconButton class="!h-6 !w-6" onclick={createNewInterchange}>
-				<span class="material-symbols-outlined text-sm">add</span>
+				<Icon name="add" class="size-4" />
 			</IconButton>
 		</Tooltip>
 	</div>
@@ -124,7 +124,7 @@
 		tabindex="0"
 		onkeydown={(e) => e.key === 'Enter' && selectStation(station.id!)}
 	>
-		<span class="material-symbols-outlined text-sm">location_on</span>
+		<Icon name="location_on" class="size-4" />
 		<span class="flex-1 truncate text-sm font-medium">{station.name}</span>
 		{#if !editorState.isGlobalView}
 			<div
@@ -142,11 +142,12 @@
 							editorState.toggleStationVisibility(station.id!);
 						}}
 					>
-						<span class="material-symbols-outlined text-sm">
-							{editorState.effectiveHiddenStationIds.has(station.id!)
+						<Icon
+							name={editorState.effectiveHiddenStationIds.has(station.id!)
 								? 'visibility_off'
 								: 'visibility'}
-						</span>
+							class="size-4"
+						/>
 					</IconButton>
 				</Tooltip>
 			</div>

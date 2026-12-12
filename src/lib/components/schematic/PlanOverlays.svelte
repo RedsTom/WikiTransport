@@ -8,7 +8,8 @@
 		LinePicker,
 		Dialog,
 		Button,
-		TextField
+		TextField,
+		Icon
 	} from '$lib/components/ui';
 	import type { ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
 
@@ -48,7 +49,7 @@
 		<div
 			class="rounded-full border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-500 shadow-lg"
 		>
-			<span class="material-symbols-outlined align-middle text-sm">explore</span>
+			<Icon name="explore" class="size-4 align-middle" />
 			{m.too_far()}
 			{m.recenter_before_key()}
 			<kbd class="rounded bg-blue-500/20 px-1.5 py-0.5 text-xs">{m.key_space()}</kbd>
@@ -105,7 +106,7 @@
 	}}
 >
 	{#snippet icon()}
-		<span class="material-symbols-outlined text-blue-500">add_location</span>
+		<Icon name="add_location" class="text-blue-500" />
 	{/snippet}
 	{#snippet title()}{m.new_station()}{/snippet}
 

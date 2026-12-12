@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import Button from './Button.svelte';
@@ -23,10 +24,10 @@
 {#if visible}
 	<aside
 		aria-label={m.cookie_consent_title()}
-		class="fixed bottom-4 left-4 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-outline bg-surface p-3.5 text-on-surface shadow-lg"
+		class="fixed bottom-4 left-4 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3.5 text-popover-foreground shadow-lg"
 	>
 		<div class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-on-surface">
-			<span class="material-symbols-outlined text-base text-primary">cookie</span>
+			<Icon name="cookie" class="size-4 text-primary" />
 			<span>{m.cookie_consent_title()}</span>
 		</div>
 		<p class="mb-3 text-xs leading-relaxed text-on-surface-variant">

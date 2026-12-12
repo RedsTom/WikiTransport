@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
-	import { Tooltip } from '$lib/components/ui';
+	import { Tooltip, Icon } from '$lib/components/ui';
 	import { DIR_ARROWS } from '$lib/constants/schematic';
 	import type { InterchangeBadgeMode, InterchangeBadgeDirection } from '$lib/types';
 
@@ -29,7 +29,7 @@
 	<div class="flex items-center justify-between text-sm text-on-surface-variant">
 		<span>{m.interchange_badge_mode()}</span>
 		<Tooltip text={m.view_specific_property()}>
-			<span class="material-symbols-outlined text-xs text-outline">tune</span>
+			<Icon name="tune" class="size-3.5 text-outline" />
 		</Tooltip>
 	</div>
 	<div class="flex w-full flex-col overflow-hidden rounded-md border border-outline/20">
@@ -79,7 +79,7 @@
 						onclick={() => onchangeDirection(dir as InterchangeBadgeDirection)}
 						title={dir}
 					>
-						<span class="material-symbols-outlined">{DIR_ARROWS[dir]}</span>
+						<Icon name={DIR_ARROWS[dir]} />
 					</button>
 				{/each}
 			</div>
@@ -94,7 +94,7 @@
 							onclick={() => onchangeDirection(dir as InterchangeBadgeDirection)}
 							title={dir}
 						>
-							<span class="material-symbols-outlined">{DIR_ARROWS[dir]}</span>
+							<Icon name={DIR_ARROWS[dir]} />
 						</button>
 					{:else}
 						<div class="aspect-square w-9"></div>
@@ -111,7 +111,7 @@
 						onclick={() => onchangeDirection(dir as InterchangeBadgeDirection)}
 						title={dir}
 					>
-						<span class="material-symbols-outlined">{DIR_ARROWS[dir]}</span>
+						<Icon name={DIR_ARROWS[dir]} />
 					</button>
 				{/each}
 			</div>
@@ -138,9 +138,7 @@
 						onclick={() => ontoggleLine(line.id!, !isBadgeHidden)}
 						title={m.toggle_interchange_badge()}
 					>
-						<span class="material-symbols-outlined text-base"
-							>{isBadgeHidden ? 'visibility_off' : 'visibility'}</span
-						>
+						<Icon name={isBadgeHidden ? 'visibility_off' : 'visibility'} class="size-4" />
 					</button>
 				{:else}
 					<span class="text-xs text-outline/50">{m.line()}</span>

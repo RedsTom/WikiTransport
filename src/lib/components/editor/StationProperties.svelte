@@ -4,7 +4,7 @@
 	import { StationService } from '$lib/services/StationService';
 	import { ViewStationService } from '$lib/services/ViewStationService';
 	import { EditorService } from '$lib/services/EditorService';
-	import { Button, TextField, Dialog, NumberInput } from '$lib/components/ui';
+	import { Button, TextField, Dialog, NumberInput, Icon } from '$lib/components/ui';
 	import { SNAP_SIZE } from '$lib/constants/schematic';
 	import { snapToGrid } from '$lib/utils/schematic';
 	import StationLabelControls from './properties/StationLabelControls.svelte';
@@ -325,13 +325,13 @@
 		{/if}
 
 		<Button variant="filled" onclick={() => (deleteConfirmOpen = true)}>
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 			{m.delete()}
 		</Button>
 
 		<Dialog bind:open={deleteConfirmOpen}>
 			{#snippet icon()}
-				<span class="material-symbols-outlined">delete</span>
+				<Icon name="delete" />
 			{/snippet}
 			{#snippet title()}{m.delete()}{/snippet}
 			<p>{m.delete_station_confirm()}</p>

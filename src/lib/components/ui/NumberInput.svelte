@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Label } from '$lib/components/ui/label';
+	import { cn } from '$lib/utils/cn';
+
 	let {
 		value = $bindable(0),
 		min = undefined as number | undefined,
@@ -92,9 +95,9 @@
 	}
 </script>
 
-<div class="flex flex-col gap-0.5 {className}">
+<div class={cn('flex w-full min-w-0 flex-col gap-1.5', className)}>
 	{#if label}
-		<span class="text-xs text-on-surface-variant">{label}</span>
+		<Label class="text-xs font-medium text-muted-foreground">{label}</Label>
 	{/if}
 	<input
 		bind:this={inputEl}
@@ -105,8 +108,9 @@
 		onmousedown={handleMouseDown}
 		onwheel={handleWheel}
 		onkeydown={handleKeydown}
-		class="w-full cursor-ew-resize rounded-md border border-outline/20 bg-transparent px-2.5 py-1.5 text-sm tabular-nums transition-colors outline-none focus:border-primary {isDragging
-			? 'border-primary bg-primary-container/20'
-			: ''}"
+		class={cn(
+			'h-9 w-full min-w-0 cursor-ew-resize rounded-md border border-input bg-transparent px-2.5 py-1 text-sm tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+			isDragging && 'border-ring bg-accent ring-3 ring-ring/30'
+		)}
 	/>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -70,42 +71,59 @@
 	);
 </script>
 
-<div class="m3-menu__search">
-	<span class="material-symbols-outlined m3-menu__search-icon">search</span>
+<div class="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
+	<Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
 	<input
 		type="text"
 		placeholder={m.search_lines()}
 		bind:value={lineSearch}
 		onclick={stopProp}
 		onkeydown={stopProp}
-		class="m3-menu__search-input"
+		class="min-w-0 flex-1 border-none bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/70"
 	/>
 </div>
-<div class="max-h-48 overflow-y-auto">
+<div class="max-h-48 overflow-y-auto p-1">
 	{#each filteredLineGroups.groups as [typeName, lines] (typeName)}
-		<div class="m3-menu__group-label">{typeName}</div>
+		<div
+			class="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+		>
+			{typeName}
+		</div>
 		{#each lines as line (line.id)}
-			<button type="button" class="m3-menu__item" onclick={() => onSelect(line.id!)}>
+			<button
+				type="button"
+				class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+				onclick={() => onSelect(line.id!)}
+			>
 				<div class="h-3 w-3 shrink-0 rounded-full" style="background-color: {line.color}"></div>
 				<span class="flex-1 truncate">{line.name}</span>
 				{#if line.transitTypeId != null && typeIconMap.has(line.transitTypeId)}
-					<span class="material-symbols-outlined ml-auto text-sm text-on-surface-variant"
-						>{typeIconMap.get(line.transitTypeId!)}</span
-					>
+					<Icon
+						name={typeIconMap.get(line.transitTypeId!)}
+						class="ml-auto size-4 text-muted-foreground"
+					/>
 				{/if}
 			</button>
 		{/each}
 	{/each}
 	{#if filteredLineGroups.uncategorized.length}
-		<div class="m3-menu__group-label">{m.other_lines()}</div>
+		<div
+			class="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+		>
+			{m.other_lines()}
+		</div>
 		{#each filteredLineGroups.uncategorized as line (line.id)}
-			<button type="button" class="m3-menu__item" onclick={() => onSelect(line.id!)}>
+			<button
+				type="button"
+				class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+				onclick={() => onSelect(line.id!)}
+			>
 				<div class="h-3 w-3 shrink-0 rounded-full" style="background-color: {line.color}"></div>
 				<span class="flex-1 truncate">{line.name}</span>
 			</button>
 		{/each}
 	{/if}
 	{#if filteredLineGroups.groups.length === 0 && filteredLineGroups.uncategorized.length === 0}
-		<div class="m3-menu__empty">{m.no_lines_found()}</div>
+		<div class="px-3 py-4 text-center text-xs text-muted-foreground">{m.no_lines_found()}</div>
 	{/if}
 </div>

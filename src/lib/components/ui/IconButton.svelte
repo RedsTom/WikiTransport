@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Button as ShadcnButton } from '$lib/components/ui/button';
+	import { cn } from '$lib/utils/cn';
+
 	let {
 		disabled = false,
 		onclick,
@@ -16,6 +19,14 @@
 	} = $props();
 </script>
 
-<button {type} {disabled} {onclick} class="m3-icon-button {className}" {...rest}>
+<ShadcnButton
+	variant="ghost"
+	size="icon"
+	{type}
+	{disabled}
+	{onclick}
+	class={cn('text-muted-foreground hover:text-foreground', className)}
+	{...rest}
+>
 	{@render children?.()}
-</button>
+</ShadcnButton>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Icon } from '$lib/components/ui';
 	import { dragHandleZone, dragHandle, type DndEvent } from 'svelte-dnd-action';
 	import { flip } from 'svelte/animate';
 	import * as m from '$lib/paraglide/messages.js';
@@ -135,7 +136,7 @@
 			>
 				{m.tunnel_arrangement()}
 				<Tooltip text={m.view_specific_property()}>
-					<span class="material-symbols-outlined text-xs text-outline">tune</span>
+					<Icon name="tune" class="size-3.5 text-outline" />
 				</Tooltip>
 			</h4>
 
@@ -157,7 +158,7 @@
 						class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-variant/40"
 					>
 						<span use:dragHandle class="cursor-grab text-on-surface-variant active:cursor-grabbing">
-							<span class="material-symbols-outlined text-base">menu</span>
+							<Icon name="menu" class="size-4" />
 						</span>
 						<span
 							class="block h-3 w-3 shrink-0 rounded-full"
@@ -173,7 +174,7 @@
 			>
 				{m.line_spacing()}
 				<Tooltip text={m.view_specific_property()}>
-					<span class="material-symbols-outlined text-xs text-outline">tune</span>
+					<Icon name="tune" class="size-3.5 text-outline" />
 				</Tooltip>
 			</h4>
 
@@ -188,11 +189,7 @@
 				/>
 				<Tooltip text={m.reset_default()}>
 					<IconButton onclick={resetSpacing} disabled={spacing === LINE_SPACING} class="!text-xs">
-						<span
-							class="material-symbols-outlined text-sm {spacing === LINE_SPACING
-								? 'text-outline/40'
-								: ''}">undo</span
-						>
+						<Icon name="undo" class="size-4 {spacing === LINE_SPACING ? 'text-outline/40' : ''}" />
 					</IconButton>
 				</Tooltip>
 			</div>
@@ -232,7 +229,7 @@
 		>
 			{m.corner_rounding()}
 			<Tooltip text={m.view_specific_property()}>
-				<span class="material-symbols-outlined text-xs text-outline">tune</span>
+				<Icon name="tune" class="size-3.5 text-outline" />
 			</Tooltip>
 		</h4>
 
@@ -247,9 +244,7 @@
 			/>
 			<Tooltip text={m.reset_default()}>
 				<IconButton onclick={resetRadius} disabled={radius === 0} class="!text-xs">
-					<span class="material-symbols-outlined text-sm {radius === 0 ? 'text-outline/40' : ''}"
-						>undo</span
-					>
+					<Icon name="undo" class="size-4 {radius === 0 ? 'text-outline/40' : ''}" />
 				</IconButton>
 			</Tooltip>
 		</div>

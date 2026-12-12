@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Tooltip, IconButton } from '$lib/components/ui';
+	import { Tooltip, IconButton, Icon } from '$lib/components/ui';
 
 	let {
 		active = false,
@@ -30,8 +30,6 @@
 			else onactive();
 		}}
 	>
-		<span class="material-symbols-outlined text-sm" style={iconStyle}
-			>{active ? activeIcon : inactiveIcon}</span
-		>
+		<Icon name={active ? activeIcon : inactiveIcon} class="size-4" style={iconStyle} />
 	</IconButton>
 </Tooltip>

@@ -1,12 +1,21 @@
 <script lang="ts">
-	import { createDropdownMenu } from '@melt-ui/svelte';
+	import * as Popover from '$lib/components/ui/popover';
+	import { Button as ShadcnButton } from '$lib/components/ui/button';
+	import { Separator } from '$lib/components/ui/separator';
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { StationService } from '$lib/services/StationService';
 	import { EditorService } from '$lib/services/EditorService';
 	import { findStationInterchangeGroups } from '$lib/utils/interchange-links';
 
-	import { IconButton, Tooltip, StationSelector, ModeButton, LinePicker } from '$lib/components/ui';
+	import {
+		IconButton,
+		Tooltip,
+		StationSelector,
+		ModeButton,
+		LinePicker,
+		Icon
+	} from '$lib/components/ui';
 
 	let {
 		onaddstation = () => {},
@@ -78,11 +87,7 @@
 		}
 	}
 
-	const {
-		elements: { trigger: lineTrigger, menu: lineMenuEl }
-	} = createDropdownMenu({
-		positioning: { placement: 'top-start' }
-	});
+	let linePickerOpen = $state(false);
 
 	let selectedLineChip = $derived(
 		editorState.lines.find((l) => l.id === editorState.selectedLineId)
@@ -98,7 +103,7 @@
 <svelte:window onkeydown={handleStationShortcut} />
 
 <div
-	class="absolute bottom-4 left-1/2 z-30 flex max-w-[80vw] -translate-x-1/2 items-center gap-2 rounded-full border border-outline/20 bg-surface px-4 py-2 shadow-xl"
+	class="absolute bottom-4 left-1/2 z-30 flex max-w-[80vw] -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-popover/95 px-4 py-1.5 shadow-lg backdrop-blur-sm"
 >
 	<!-- Line selector -->
 	<div class="relative flex shrink items-center gap-1">
@@ -106,15 +111,29 @@
 			class="h-3 w-3 shrink-0 rounded-full"
 			style="background-color: {selectedLineChip?.color || '#ccc'}"
 		></div>
-		<button
-			type="button"
-			{...$lineTrigger}
-			use:lineTrigger
-			class="m3-button m3-button--text max-w-[12rem] truncate"
-		>
-			{selectedLineChip?.name || m.no_line_selected()}
-			<span class="material-symbols-outlined ml-1 shrink-0 text-sm">unfold_more</span>
-		</button>
+		<Popover.Root bind:open={linePickerOpen}>
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					<ShadcnButton
+						{...props}
+						variant="ghost"
+						size="sm"
+						class="max-w-[12rem] gap-1 truncate font-medium"
+					>
+						<span class="truncate">{selectedLineChip?.name || m.no_line_selected()}</span>
+						<Icon name="unfold_more" class="size-4 shrink-0 text-muted-foreground" />
+					</ShadcnButton>
+				{/snippet}
+			</Popover.Trigger>
+			<Popover.Content side="top" align="start" class="w-60 p-0">
+				<LinePicker
+					onSelect={(id) => {
+						editorState.selectedLineId = id;
+						linePickerOpen = false;
+					}}
+				/>
+			</Popover.Content>
+		</Popover.Root>
 		{#if selectedLineChip}
 			<Tooltip text={`${m.deselect_line()} (D)`}>
 				<IconButton
@@ -123,28 +142,17 @@
 						editorState.selectedLineId = null;
 					}}
 				>
-					<span class="material-symbols-outlined text-sm">close</span>
+					<Icon name="close" class="size-4" />
 				</IconButton>
 			</Tooltip>
 		{/if}
-
-		<!-- eslint-disable-next-line svelte/require-store-reactive-access -->
-		<div {...$lineMenuEl} use:lineMenuEl class="m3-menu">
-			<LinePicker
-				onSelect={(id) => {
-					editorState.selectedLineId = id;
-				}}
-			/>
-		</div>
 	</div>
 
-	<div class="h-5 w-px shrink-0 bg-outline/40"></div>
+	<Separator orientation="vertical" class="h-5" />
 
 	<!-- Station selector -->
 	<div class="relative flex shrink items-center gap-1">
-		<span class="material-symbols-outlined shrink-0 text-sm text-on-surface-variant"
-			>location_on</span
-		>
+		<Icon name="location_on" class="size-4 shrink-0 text-on-surface-variant" />
 		{#if editorState.isMultiSelecting}
 			<span class="text-xs font-medium text-primary"
 				>{editorState.selectedStationIds.length} {m.stations().toLowerCase()}</span
@@ -155,7 +163,7 @@
 					onclick={() =>
 						EditorService.groupStationsAsInterchange(editorState, editorState.selectedStationIds)}
 				>
-					<span class="material-symbols-outlined text-sm">link</span>
+					<Icon name="link" class="size-4" />
 				</IconButton>
 			</Tooltip>
 			{#if anySelectedStationGrouped}
@@ -168,7 +176,7 @@
 								editorState.selectedStationIds
 							)}
 					>
-						<span class="material-symbols-outlined text-sm">link_off</span>
+						<Icon name="link_off" class="size-4" />
 					</IconButton>
 				</Tooltip>
 			{/if}
@@ -179,7 +187,7 @@
 						editorState.clearSelection();
 					}}
 				>
-					<span class="material-symbols-outlined text-sm">close</span>
+					<Icon name="close" class="size-4" />
 				</IconButton>
 			</Tooltip>
 		{:else}
@@ -190,6 +198,7 @@
 					editorState.setSelection(id);
 				}}
 				includeIcon={false}
+				class="w-auto"
 			/>
 			{#if editorState.selectedStationId !== null}
 				<Tooltip text={m.deselect_station()}>
@@ -199,20 +208,20 @@
 							editorState.clearSelection();
 						}}
 					>
-						<span class="material-symbols-outlined text-sm">close</span>
+						<Icon name="close" class="size-4" />
 					</IconButton>
 				</Tooltip>
 			{/if}
 		{/if}
 	</div>
 
-	<div class="h-5 w-px shrink-0 bg-outline/40"></div>
+	<Separator orientation="vertical" class="h-5" />
 
 	<!-- Action buttons -->
 	{#if addToLineVisible}
 		<Tooltip text={m.add_station_to_line()}>
 			<IconButton class="shrink-0 !text-primary" onclick={handleAddToLine}>
-				<span class="material-symbols-outlined text-sm">add_circle</span>
+				<Icon name="add_circle" class="size-4" />
 			</IconButton>
 		</Tooltip>
 	{:else if beforeAfterVisible}

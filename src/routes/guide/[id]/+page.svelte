@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
+	import { IconButton, Icon } from '$lib/components/ui';
 
 	let { params } = $props();
 
@@ -20,9 +21,9 @@
 
 <div class="mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6">
 	<header class="mb-6 flex items-center gap-3">
-		<button class="m3-icon-button" onclick={() => goto(resolve('/guide'))} aria-label={m.back()}>
-			<span class="material-symbols-outlined">arrow_back</span>
-		</button>
+		<IconButton onclick={() => goto(resolve('/guide'))} aria-label={m.back()}>
+			<Icon name="arrow_back" />
+		</IconButton>
 		<h1 class="flex-1 text-xl font-bold text-on-surface">
 			{section?.title ?? m.guide()}
 		</h1>

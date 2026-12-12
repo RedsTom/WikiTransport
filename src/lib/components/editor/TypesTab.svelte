@@ -3,7 +3,7 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import { TransitTypeService } from '$lib/services/TransitTypeService';
 
-	import { Button } from '$lib/components/ui';
+	import { Button, Icon } from '$lib/components/ui';
 
 	async function handleAddType() {
 		if (editorState.project?.id) {
@@ -25,7 +25,7 @@
 
 <div class="mb-2 flex justify-end">
 	<Button variant="filled" onclick={handleAddType}>
-		<span class="material-symbols-outlined">add</span>
+		<Icon name="add" />
 		{m.new_type()}
 	</Button>
 </div>
@@ -42,7 +42,7 @@
 		onkeydown={(e) => e.key === 'Enter' && selectType(type.id!)}
 	>
 		{#if type.icon}
-			<span class="material-symbols-outlined text-base text-on-surface-variant">{type.icon}</span>
+			<Icon name={type.icon} class="size-4 text-on-surface-variant" />
 		{/if}
 		<span class="flex-1 truncate text-sm font-medium">{type.name}</span>
 	</div>

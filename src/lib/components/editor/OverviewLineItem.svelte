@@ -5,7 +5,7 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import { EditorService } from '$lib/services/EditorService';
 	import type { Line, RoutePoint } from '$lib/types';
-	import { IconButton, Tooltip, StationSelector } from '$lib/components/ui';
+	import { IconButton, Tooltip, StationSelector, Icon } from '$lib/components/ui';
 	import { DND_DROP_TARGET_STYLE } from '$lib/constants/schematic';
 
 	export type LineStationDndItem = RoutePoint & { stationName: string };
@@ -76,7 +76,7 @@
 		}}
 	>
 		<span
-			class="material-symbols-outlined text-sm text-on-surface-variant"
+			class="inline-flex text-on-surface-variant"
 			role="button"
 			tabindex="0"
 			onclick={(e: MouseEvent) => {
@@ -90,7 +90,7 @@
 				}
 			}}
 		>
-			{isExpanded ? 'expand_more' : 'chevron_right'}
+			<Icon name={isExpanded ? 'expand_more' : 'chevron_right'} class="size-4" />
 		</span>
 		<div
 			class="h-4 w-4 shrink-0 border border-outline/20"
@@ -112,9 +112,12 @@
 						text={editorState.effectiveHiddenLineIds.has(line.id!) ? m.show_line() : m.hide_line()}
 					>
 						<IconButton onclick={() => EditorService.toggleLineVisibility(editorState, line.id!)}>
-							<span class="material-symbols-outlined text-sm">
-								{editorState.effectiveHiddenLineIds.has(line.id!) ? 'visibility_off' : 'visibility'}
-							</span>
+							<Icon
+								name={editorState.effectiveHiddenLineIds.has(line.id!)
+									? 'visibility_off'
+									: 'visibility'}
+								class="size-4"
+							/>
 						</IconButton>
 					</Tooltip>
 				{/if}
@@ -165,13 +168,11 @@
 							tabindex="0"
 							onkeydown={(e) => e.key === 'Enter' && onSelectStationOnLine(rp.stationId, line.id!)}
 						>
-							<span class="material-symbols-outlined text-sm text-on-surface-variant"
-								>location_on</span
-							>
+							<Icon name="location_on" class="size-4 text-on-surface-variant" />
 							<span class="flex-1 truncate">{st?.name || m.unknown_station()}</span>
 							<div onclick={(e: MouseEvent) => e.stopPropagation()} role="none">
 								<IconButton class="!h-6 !w-6" onclick={() => rp.id && onRemoveRoutePoint(rp.id)}>
-									<span class="material-symbols-outlined text-sm">remove</span>
+									<Icon name="remove" class="size-4" />
 								</IconButton>
 							</div>
 						</div>

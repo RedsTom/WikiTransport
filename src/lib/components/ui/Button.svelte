@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { Button as ShadcnButton, type ButtonVariant } from '$lib/components/ui/button';
+
 	let {
-		variant: variant = 'filled',
+		variant = 'filled',
 		disabled = false,
 		onclick,
 		type = 'button',
@@ -18,15 +20,25 @@
 		class?: string;
 		[key: string]: unknown;
 	} = $props();
+
+	const variantMap: Record<'filled' | 'tonal' | 'outlined' | 'text', ButtonVariant> = {
+		filled: 'default',
+		tonal: 'secondary',
+		outlined: 'outline',
+		text: 'ghost'
+	};
+
+	let mappedVariant = $derived(variantMap[variant]);
 </script>
 
-{#if href}
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-	<a {href} class="m3-button m3-button--{variant} {className}" {...rest}>
-		{@render children?.()}
-	</a>
-{:else}
-	<button {type} {disabled} {onclick} class="m3-button m3-button--{variant} {className}" {...rest}>
-		{@render children?.()}
-	</button>
-{/if}
+<ShadcnButton
+	variant={mappedVariant}
+	{disabled}
+	{onclick}
+	{type}
+	{href}
+	class={className}
+	{...rest}
+>
+	{@render children?.()}
+</ShadcnButton>

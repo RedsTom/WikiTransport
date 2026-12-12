@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { createDropdownMenu } from '@melt-ui/svelte';
+	import Icon from './Icon.svelte';
+	import * as ShadcnDropdownMenu from '$lib/components/ui/dropdown-menu';
 
 	let {
 		items = [] as {
@@ -24,38 +25,31 @@
 		class?: string;
 		[key: string]: unknown;
 	} = $props();
-
-	const {
-		elements: { trigger, menu, item, separator }
-	} = createDropdownMenu({
-		positioning: { placement: 'bottom-start' }
-	});
 </script>
 
 <div class={className} {...rest}>
-	<button type="button" {...$trigger} use:trigger>
-		{@render children?.()}
-	</button>
+	<ShadcnDropdownMenu.Root>
+		<ShadcnDropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<span {...props} class="inline-flex">
+					{@render children?.()}
+				</span>
+			{/snippet}
+		</ShadcnDropdownMenu.Trigger>
 
-	<div {...$menu} use:menu class="m3-menu">
-		{#each items as entry, i (i)}
-			{#if entry.separator}
-				<div {...$separator} use:separator class="m3-menu__separator"></div>
-			{:else}
-				<button
-					type="button"
-					{...$item}
-					use:item
-					class="m3-menu__item"
-					disabled={entry.disabled}
-					onclick={entry.action}
-				>
-					{#if entry.icon}
-						<span class="material-symbols-outlined text-base">{entry.icon}</span>
-					{/if}
-					{entry.label}
-				</button>
-			{/if}
-		{/each}
-	</div>
+		<ShadcnDropdownMenu.Content align="start">
+			{#each items as entry, i (i)}
+				{#if entry.separator}
+					<ShadcnDropdownMenu.Separator />
+				{:else}
+					<ShadcnDropdownMenu.Item disabled={entry.disabled} onSelect={entry.action}>
+						{#if entry.icon}
+							<Icon name={entry.icon} class="size-4" />
+						{/if}
+						{entry.label}
+					</ShadcnDropdownMenu.Item>
+				{/if}
+			{/each}
+		</ShadcnDropdownMenu.Content>
+	</ShadcnDropdownMenu.Root>
 </div>

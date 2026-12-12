@@ -1,7 +1,11 @@
 <script lang="ts">
-	import { createDropdownMenu } from '@melt-ui/svelte';
+	import Icon from './Icon.svelte';
+	import * as Popover from '$lib/components/ui/popover';
+	import { Button as ShadcnButton } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
+	import { cn } from '$lib/utils/cn';
 
 	let {
 		onSelect = () => {},
@@ -18,19 +22,15 @@
 		variant?: 'outlined' | 'text';
 		selectedId?: number | null;
 		class?: string;
-		includeIcon: boolean;
+		includeIcon?: boolean;
 	} = $props();
 
-	const {
-		elements: { trigger, menu },
-		states: { open }
-	} = createDropdownMenu();
+	let open = $state(false);
+	let search = $state('');
 
 	let selectedStation = $derived(
 		selectedId ? editorState.stations.find((s) => s.id === selectedId) : null
 	);
-
-	let search = $state('');
 
 	let filtered = $derived(
 		[...editorState.stations]
@@ -42,70 +42,65 @@
 	);
 
 	$effect(() => {
-		if ($open === false) search = '';
+		if (!open) search = '';
 	});
 
 	function handleSelect(id: number) {
 		onSelect(id);
+		open = false;
 	}
 </script>
 
-<div class="relative inline-flex {className}">
-	<!-- eslint-disable svelte/require-store-reactive-access -->
-	<button
-		type="button"
-		{...$trigger}
-		use:trigger
-		class="inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors {variant ===
-		'outlined'
-			? 'border border-outline/20 text-on-surface-variant hover:border-outline hover:text-on-surface'
-			: 'text-on-surface-variant hover:text-on-surface'}"
-	>
-		{#if includeIcon}
-			<span class="material-symbols-outlined text-sm">location_on</span>
-		{/if}
-		<span class="truncate">{selectedStation?.name ?? label}</span>
-		<span class="material-symbols-outlined text-sm">unfold_more</span>
-	</button>
-	<!-- eslint-enable svelte/require-store-reactive-access -->
-</div>
-
-<!-- eslint-disable svelte/require-store-reactive-access -->
-<div
-	{...$menu}
-	use:menu
-	class="z-50 overflow-hidden rounded-lg border border-outline/20 bg-surface p-2 shadow-xl"
->
-	<div class="relative mb-1">
-		<span
-			class="material-symbols-outlined absolute top-1/2 left-2 -translate-y-1/2 text-sm text-on-surface-variant"
-			>search</span
-		>
-		<input
-			type="text"
-			placeholder={m.search_stations()}
-			bind:value={search}
-			onclick={(e) => e.stopPropagation()}
-			class="w-full rounded-md border border-outline/20 bg-transparent py-1.5 pr-2 pl-8 text-sm outline-none focus:border-primary"
-		/>
-	</div>
-	<div class="flex max-h-36 flex-col gap-0.5 overflow-y-auto">
-		{#each filtered as station (station.id)}
-			<button
-				type="button"
-				class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-variant"
-				onclick={() => handleSelect(station.id!)}
-			>
-				<span class="material-symbols-outlined shrink-0 text-sm text-on-surface-variant"
-					>location_on</span
+<div class={cn('relative flex w-full min-w-0', className)}>
+	<Popover.Root bind:open>
+		<Popover.Trigger>
+			{#snippet child({ props })}
+				<ShadcnButton
+					{...props}
+					variant={variant === 'outlined' ? 'outline' : 'ghost'}
+					size="sm"
+					class="w-full justify-between gap-1.5 font-medium"
 				>
-				<span class="truncate">{station.name}</span>
-			</button>
-		{/each}
-		{#if filtered.length === 0}
-			<div class="p-2 text-center text-xs text-on-surface-variant opacity-70">
-				{search ? m.no_stations_match() : m.no_stations_available()}
+					<span class="flex min-w-0 items-center gap-1.5">
+						{#if includeIcon}
+							<Icon name="location_on" class="size-4 shrink-0" />
+						{/if}
+						<span class="truncate">{selectedStation?.name ?? label}</span>
+					</span>
+					<Icon name="unfold_more" class="size-4 shrink-0 text-muted-foreground" />
+				</ShadcnButton>
+			{/snippet}
+		</Popover.Trigger>
+		<Popover.Content class="w-60 p-2" align="start">
+			<div class="relative mb-1.5">
+				<Icon
+					name="search"
+					class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+				/>
+				<Input
+					type="text"
+					placeholder={m.search_stations()}
+					bind:value={search}
+					class="h-8 pl-8 text-xs"
+				/>
 			</div>
-		{/if}
-	</div>
+			<div class="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
+				{#each filtered as station (station.id)}
+					<button
+						type="button"
+						class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+						onclick={() => handleSelect(station.id!)}
+					>
+						<Icon name="location_on" class="size-4 shrink-0 text-muted-foreground" />
+						<span class="truncate">{station.name}</span>
+					</button>
+				{/each}
+				{#if filtered.length === 0}
+					<div class="p-2 text-center text-xs text-muted-foreground">
+						{search ? m.no_stations_match() : m.no_stations_available()}
+					</div>
+				{/if}
+			</div>
+		</Popover.Content>
+	</Popover.Root>
 </div>

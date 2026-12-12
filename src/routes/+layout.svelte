@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { useLocale } from '$lib/locale.svelte';
 	import { CookieBanner } from '$lib/components/ui';
-	import '$lib/components/ui/m3.css';
+	import { TooltipProvider } from '$lib/components/ui/tooltip';
 	import './layout.css';
 	import './theme.css';
 
@@ -29,8 +29,10 @@
 </svelte:head>
 
 {#key useLocale()}
-	<div class="min-h-screen bg-surface font-sans text-on-surface">
-		{@render children()}
-		<CookieBanner />
-	</div>
+	<TooltipProvider delayDuration={300}>
+		<div class="min-h-screen bg-background font-sans text-foreground">
+			{@render children()}
+			<CookieBanner />
+		</div>
+	</TooltipProvider>
 {/key}

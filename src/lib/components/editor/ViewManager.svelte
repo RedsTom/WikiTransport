@@ -3,7 +3,7 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import { EditorService } from '$lib/services/EditorService';
 	import { ViewService } from '$lib/services/ViewService';
-	import { Dialog, Button, TextField, ContextMenu } from '$lib/components/ui';
+	import { Dialog, Button, TextField, ContextMenu, Icon } from '$lib/components/ui';
 	import type { ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
 	import { useContextMenu } from '$lib/utils/useContextMenu.svelte';
 	import { goto } from '$app/navigation';
@@ -121,7 +121,7 @@
 
 <Dialog bind:open={viewRenameOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">edit</span>
+		<Icon name="edit" />
 	{/snippet}
 	{#snippet title()}{m.rename_view_title({
 			name: editorState.views.find((v) => v.id === viewRenameId)?.name ?? ''
@@ -147,7 +147,7 @@
 
 <Dialog bind:open={viewDeleteOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">delete</span>
+		<Icon name="delete" />
 	{/snippet}
 	{#snippet title()}{m.delete()}{/snippet}
 	<p>{m.delete_view_confirm()}</p>
@@ -165,7 +165,7 @@
 
 <Dialog bind:open={viewDialogOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">add</span>
+		<Icon name="add" />
 	{/snippet}
 	{#snippet title()}{m.new_view()}{/snippet}
 	<TextField

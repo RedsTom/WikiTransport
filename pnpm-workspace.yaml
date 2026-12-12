@@ -1,2 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@lucide/svelte@1.91.0'
 onlyBuiltDependencies:
   - esbuild

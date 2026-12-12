@@ -5,7 +5,7 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { onMount, onDestroy } from 'svelte';
 	import { ExportDataService } from '$lib/services/ExportDataService';
-	import { CircularProgress, IconButton, Button } from '$lib/components/ui';
+	import { CircularProgress, IconButton, Button, Icon } from '$lib/components/ui';
 	import { generateExportSvg, buildExportSvgForPreview } from '$lib/utils/svg-export';
 	import type { ExportData, ExportOptions } from '$lib/utils/svg-export';
 	import type { View } from '$lib/types';
@@ -187,7 +187,7 @@
 	>
 		<div class="flex items-center gap-4">
 			<IconButton onclick={() => goto(resolve(`/project/${projectId}`))}>
-				<span class="material-symbols-outlined">arrow_back</span>
+				<Icon name="arrow_back" />
 			</IconButton>
 			<h1 class="text-base font-medium">{m.export_preview()}</h1>
 			<span class="rounded bg-surface-variant px-2 py-0.5 text-xs text-on-surface-variant"
@@ -195,7 +195,7 @@
 			>
 		</div>
 		<Button variant="filled" onclick={handleDownload} disabled={!exportData}>
-			<span class="material-symbols-outlined text-sm">download</span>
+			<Icon name="download" class="size-4" />
 			{m.export_download()}
 		</Button>
 	</header>
