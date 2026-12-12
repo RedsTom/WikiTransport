@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.19.1-beta (2026-12-12)
+
+**EN:** Schematic alignment, 2-line pills & label positioning fix
+
+- Propagated parallel line offsets across collinear transitions (including custom tunnel order/spacing) to eliminate step jumps
+- Rendered 2-line parallel stations consistently as pills and kept pills perpendicular to shared tunnels on branches
+- Anchored station labels to the actual outer bounds of the station dot/pill
+
+**FR:** Correctif d'alignement des lignes, pilules et positionnement des textes
+
+- Propagation des offsets des lignes parallèles sur les transitions colinéaires (y compris avec ordre/espacement personnalisé) pour éviter les décrochages
+- Affichage systématique en pilule des stations à 2 lignes parallèles et maintien de l'orientation perpendiculaire aux bifurcations
+- Ancrage des libellés de station sur les bords réels du point ou de la pilule
+
 ## 0.19.0-beta (2026-12-12)
 
 **EN:** Modernized UI with shadcn-svelte, Feather icons & color picker
