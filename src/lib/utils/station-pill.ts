@@ -66,8 +66,6 @@ export function computeStationPill(
 		const idx = basePath.findIndex((v) => v.kind === 'station' && v.stationId === stationId);
 		if (idx === -1) continue;
 
-		const halfW = (lineWidths?.get(lineId) ?? LINE_WIDTH) / 2;
-
 		if (idx > 0) {
 			const k = tunnelKeyOf(basePath[idx - 1], basePath[idx]);
 			incidentTunnelCounts.set(k, (incidentTunnelCounts.get(k) ?? 0) + 1);
@@ -76,6 +74,16 @@ export function computeStationPill(
 			const k = tunnelKeyOf(basePath[idx], basePath[idx + 1]);
 			incidentTunnelCounts.set(k, (incidentTunnelCounts.get(k) ?? 0) + 1);
 		}
+	}
+
+	for (const lineId of servingLineIds) {
+		const basePath = basePaths.get(lineId);
+		if (!basePath || basePath.length < 2) continue;
+
+		const idx = basePath.findIndex((v) => v.kind === 'station' && v.stationId === stationId);
+		if (idx === -1) continue;
+
+		const halfW = (lineWidths?.get(lineId) ?? LINE_WIDTH) / 2;
 
 		if (idx === 0) {
 			const k = tunnelKeyOf(basePath[0], basePath[1]);
@@ -189,7 +197,15 @@ export function computeStationPill(
 					const len = Math.hypot(v1x, v1y);
 					if (len > 0.1) straights.push({ origin: mid, nx: -v1y / len, ny: v1x / len });
 				} else {
-					linePoints.push(intersectLines(A, B_in, B_out, D) ?? mid);
+					const prevShared = (incidentTunnelCounts.get(k_prev) ?? 0) >= 2;
+					const nextShared = (incidentTunnelCounts.get(k_next) ?? 0) >= 2;
+					if (prevShared && !nextShared) {
+						linePoints.push(B_in);
+					} else if (!prevShared && nextShared) {
+						linePoints.push(B_out);
+					} else {
+						linePoints.push(intersectLines(A, B_in, B_out, D) ?? mid);
+					}
 					lineHalfWidths.push(halfW);
 				}
 			}
@@ -266,7 +282,7 @@ export function computeStationPill(
 		if (reach > maxReachFromCenter) maxReachFromCenter = reach;
 	}
 
-	if (maxReachFromCenter <= effBaseRadius + 1) {
+	if (!hasSharedIncidentSegment && maxReachFromCenter <= effBaseRadius + 1) {
 		return makeCircle(center, effBaseRadius);
 	}
 
@@ -321,26 +337,22 @@ export function stationLabelOrigin(
 	anchor: string,
 	baseRadius: number = POINT_RADIUS
 ): Point {
-	const u = ANCHOR_UNIT[anchor];
-	if (!u) return { x: pill.x, y: pill.y };
+	if (!ANCHOR_UNIT[anchor]) return { x: pill.x, y: pill.y };
 
-	const centers: Point[] = pill.connectorNodes
-		? pill.connectorNodes
-		: pill.isPill && pill.pA && pill.pB
-			? [pill.pA, pill.pB]
-			: [{ x: pill.x, y: pill.y }];
+	let x = pill.x;
+	let y = pill.y;
 
-	let maxProj = 0;
-	for (const c of centers) {
-		const proj = (c.x - pill.x) * u.x + (c.y - pill.y) * u.y;
-		if (proj > maxProj) maxProj = proj;
+	if (anchor.includes('E')) {
+		x = pill.maxX - baseRadius;
+	} else if (anchor.includes('W')) {
+		x = pill.minX + baseRadius;
 	}
 
-	const extra = Math.max(0, maxProj + pill.r - baseRadius);
-	if (extra < 0.01) return { x: pill.x, y: pill.y };
+	if (anchor.includes('N')) {
+		y = pill.minY + baseRadius;
+	} else if (anchor.includes('S')) {
+		y = pill.maxY - baseRadius;
+	}
 
-	return {
-		x: pill.x + u.x * extra,
-		y: pill.y + u.y * extra
-	};
+	return { x, y };
 }

@@ -71,54 +71,96 @@ export function computeLineOffsets(
 		lineOffsetsInTunnel.set(key, offsets);
 	}
 
-	for (const [lineId, path] of basePaths) {
-		const segCount = path.length - 1;
-		if (segCount < 2) continue;
-
-		const keys: string[] = [];
-		const queue: number[] = [];
-		const assigned = new Set<number>();
-
-		for (let i = 0; i < segCount; i++) {
-			const k = tunnelKeyOf(path[i], path[i + 1]);
-			keys.push(k);
-			const t = tunnels.get(k);
-			if (t && t.lines.size >= 2) {
-				assigned.add(i);
-				queue.push(i);
-			}
+	const collinearNeighbors = new Map<string, Set<string>>();
+	for (const [, path] of basePaths) {
+		for (let i = 1; i < path.length - 1; i++) {
+			if (!isCollinearForward(path[i - 1], path[i], path[i + 1])) continue;
+			const kPrev = tunnelKeyOf(path[i - 1], path[i]);
+			const kNext = tunnelKeyOf(path[i], path[i + 1]);
+			if (kPrev === kNext) continue;
+			if (!collinearNeighbors.has(kPrev)) collinearNeighbors.set(kPrev, new Set());
+			if (!collinearNeighbors.has(kNext)) collinearNeighbors.set(kNext, new Set());
+			collinearNeighbors.get(kPrev)!.add(kNext);
+			collinearNeighbors.get(kNext)!.add(kPrev);
 		}
+	}
 
+	const sortedTunnelKeys = Array.from(tunnels.keys()).sort(
+		(a, b) => (tunnels.get(b)?.lines.size ?? 0) - (tunnels.get(a)?.lines.size ?? 0)
+	);
+
+	const visited = new Set<string>();
+	for (const seedKey of sortedTunnelKeys) {
+		if (visited.has(seedKey)) continue;
+		const seedTunnel = tunnels.get(seedKey);
+		if (!seedTunnel || seedTunnel.lines.size < 2) continue;
+
+		visited.add(seedKey);
+		const queue = [seedKey];
 		let head = 0;
+
 		while (head < queue.length) {
-			const idx = queue[head++];
-			const srcOff = lineOffsetsInTunnel.get(keys[idx])?.get(lineId);
-			if (!srcOff || (Math.abs(srcOff.x) < 0.01 && Math.abs(srcOff.y) < 0.01)) continue;
+			const currKey = queue[head++];
+			const currTunnel = tunnels.get(currKey);
+			const currOffsets = lineOffsetsInTunnel.get(currKey);
+			if (!currTunnel || !currOffsets) continue;
 
-			if (idx + 1 < segCount && !assigned.has(idx + 1)) {
-				const nextTunnel = tunnels.get(keys[idx + 1]);
-				if (
-					nextTunnel &&
-					nextTunnel.lines.size === 1 &&
-					isCollinearForward(path[idx], path[idx + 1], path[idx + 2])
-				) {
-					lineOffsetsInTunnel.get(keys[idx + 1])?.set(lineId, { x: srcOff.x, y: srcOff.y });
-					assigned.add(idx + 1);
-					queue.push(idx + 1);
-				}
-			}
+			const neighbors = collinearNeighbors.get(currKey);
+			if (!neighbors) continue;
 
-			if (idx - 1 >= 0 && !assigned.has(idx - 1)) {
-				const prevTunnel = tunnels.get(keys[idx - 1]);
-				if (
-					prevTunnel &&
-					prevTunnel.lines.size === 1 &&
-					isCollinearForward(path[idx - 1], path[idx], path[idx + 1])
-				) {
-					lineOffsetsInTunnel.get(keys[idx - 1])?.set(lineId, { x: srcOff.x, y: srcOff.y });
-					assigned.add(idx - 1);
-					queue.push(idx - 1);
+			for (const nextKey of neighbors) {
+				if (visited.has(nextKey)) continue;
+				const nextTunnel = tunnels.get(nextKey);
+				const nextOffsets = lineOffsetsInTunnel.get(nextKey);
+				if (!nextTunnel || !nextOffsets) continue;
+				if (nextTunnel.lines.size > currTunnel.lines.size) continue;
+
+				let isSubset = true;
+				for (const lid of nextTunnel.lines) {
+					if (!currTunnel.lines.has(lid)) {
+						isSubset = false;
+						break;
+					}
 				}
+				if (!isSubset) continue;
+
+				const hasCustomLayout =
+					Boolean(tunnelOrder?.[nextKey]) || tunnelSpacings?.[nextKey] !== undefined;
+
+				if (!hasCustomLayout) {
+					for (const lid of nextTunnel.lines) {
+						const srcOff = currOffsets.get(lid);
+						if (srcOff) {
+							nextOffsets.set(lid, { x: srcOff.x, y: srcOff.y });
+						}
+					}
+				} else {
+					let sumDx = 0;
+					let sumDy = 0;
+					let count = 0;
+					for (const lid of nextTunnel.lines) {
+						const srcOff = currOffsets.get(lid);
+						const dstOff = nextOffsets.get(lid);
+						if (srcOff && dstOff) {
+							sumDx += srcOff.x - dstOff.x;
+							sumDy += srcOff.y - dstOff.y;
+							count++;
+						}
+					}
+					if (count > 0) {
+						const dx = sumDx / count;
+						const dy = sumDy / count;
+						for (const lid of nextTunnel.lines) {
+							const dstOff = nextOffsets.get(lid);
+							if (dstOff) {
+								nextOffsets.set(lid, { x: dstOff.x + dx, y: dstOff.y + dy });
+							}
+						}
+					}
+				}
+
+				visited.add(nextKey);
+				queue.push(nextKey);
 			}
 		}
 	}
