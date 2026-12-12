@@ -2,8 +2,10 @@
 	import { locales } from '$lib/paraglide/runtime';
 	import { setLocale, useLocale } from '$lib/locale.svelte';
 	import * as m from '$lib/paraglide/messages.js';
+	import { Button as ShadcnButton } from '$lib/components/ui/button';
 	import DropdownMenu from './DropdownMenu.svelte';
 	import Tooltip from './Tooltip.svelte';
+	import Icon from './Icon.svelte';
 
 	const LOCALE_LABELS: Record<string, string> = {
 		en: 'English',
@@ -24,12 +26,10 @@
 
 <Tooltip text={m.language_select()}>
 	<DropdownMenu {items}>
-		<span
-			class="border-outline-variant hover:bg-surface-container-high inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors"
-		>
-			<span class="material-symbols-outlined text-base text-on-surface-variant">language</span>
+		<ShadcnButton variant="outline" class="gap-1.5 font-medium">
+			<Icon name="language" class="size-4 text-muted-foreground" />
 			<span>{LOCALE_LABELS[currentLocale] ?? currentLocale.toUpperCase()}</span>
-			<span class="material-symbols-outlined text-sm text-on-surface-variant">expand_more</span>
-		</span>
+			<Icon name="expand_more" class="size-3.5 text-muted-foreground" />
+		</ShadcnButton>
 	</DropdownMenu>
 </Tooltip>

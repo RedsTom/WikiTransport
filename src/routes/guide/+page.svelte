@@ -5,6 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
+	import { IconButton, Icon } from '$lib/components/ui';
 
 	let locale = $derived(useLocale());
 	let sections = $derived(getSections(locale));
@@ -16,9 +17,9 @@
 
 <div class="mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6">
 	<header class="mb-6 flex items-center gap-3">
-		<button class="m3-icon-button" onclick={() => goto(resolve('/projects'))} aria-label={m.back()}>
-			<span class="material-symbols-outlined">arrow_back</span>
-		</button>
+		<IconButton onclick={() => goto(resolve('/projects'))} aria-label={m.back()}>
+			<Icon name="arrow_back" />
+		</IconButton>
 		<h1 class="flex-1 text-xl font-bold text-on-surface">{m.guide()}</h1>
 		<LanguageSelector />
 	</header>
@@ -29,7 +30,7 @@
 				class="flex w-full items-center gap-3 rounded-lg border border-outline/10 px-4 py-3 text-left transition-colors hover:bg-surface-variant/40"
 				onclick={() => goto(resolve(`/guide/${section.id}`))}
 			>
-				<span class="material-symbols-outlined shrink-0 text-lg text-primary">article</span>
+				<Icon name="article" class="size-5 shrink-0 text-primary" />
 				<div class="min-w-0 flex-1">
 					<div class="truncate font-medium text-on-surface">{section.title}</div>
 					{#if section.updated}
@@ -38,9 +39,7 @@
 						</div>
 					{/if}
 				</div>
-				<span class="material-symbols-outlined shrink-0 text-base text-on-surface-variant/40"
-					>chevron_right</span
-				>
+				<Icon name="chevron_right" class="size-4 shrink-0 text-on-surface-variant/40" />
 			</button>
 		{/each}
 	</div>

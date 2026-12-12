@@ -3,7 +3,7 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import { EditorService } from '$lib/services/EditorService';
 
-	import { Button, NumberInput, Dialog } from '$lib/components/ui';
+	import { Button, NumberInput, Dialog, Icon } from '$lib/components/ui';
 	import { SNAP_SIZE } from '$lib/constants/schematic';
 	import { snapToGrid } from '$lib/utils/schematic';
 
@@ -64,7 +64,7 @@
 
 <div class="flex flex-col gap-4">
 	<h3 class="flex items-center gap-2 text-sm font-bold tracking-wider text-primary uppercase">
-		<span class="material-symbols-outlined text-base">anchor</span>
+		<Icon name="anchor" class="size-4" />
 		{targetAnchorIds.length > 1 ? `${targetAnchorIds.length} ${m.anchors()}` : m.anchor()}
 	</h3>
 
@@ -102,13 +102,13 @@
 	{/if}
 
 	<Button variant="filled" onclick={() => (deleteConfirmOpen = true)}>
-		<span class="material-symbols-outlined">delete</span>
+		<Icon name="delete" />
 		{m.delete_anchor()}
 	</Button>
 
 	<Dialog bind:open={deleteConfirmOpen}>
 		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 		{/snippet}
 		{#snippet title()}{m.delete_anchor()}{/snippet}
 		<p>{m.delete_anchor_confirm()}</p>

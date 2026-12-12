@@ -16,7 +16,7 @@
 	import PlanView from '$lib/components/schematic/PlanView.svelte';
 	import ViewManager from '$lib/components/editor/ViewManager.svelte';
 
-	import { CircularProgress, Dialog, Button, IconButton } from '$lib/components/ui';
+	import { CircularProgress, Dialog, Button, IconButton, Icon } from '$lib/components/ui';
 
 	let projectId = $derived(Number(page.params.id));
 	let viewParam = $derived(page.params.view ?? 'global');
@@ -207,7 +207,7 @@
 		>
 			<div class="flex items-center gap-4">
 				<IconButton onclick={() => goto(resolve('/projects'))}>
-					<span class="material-symbols-outlined">arrow_back</span>
+					<Icon name="arrow_back" />
 				</IconButton>
 				<h1 class="text-base font-medium">{editorState.project?.name}</h1>
 				<ViewManager {projectId} onSwitchView={switchView} />
@@ -223,7 +223,7 @@
 							)
 						)}
 				>
-					<span class="material-symbols-outlined">download</span>
+					<Icon name="download" />
 					{m.export()}
 				</Button>
 				<LanguageSelector />
@@ -258,7 +258,7 @@
 						<div
 							class="rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary shadow-lg"
 						>
-							<span class="material-symbols-outlined align-middle text-sm">add_location</span>
+							<Icon name="add_location" class="size-4 align-middle" />
 							{m.click_to_place_station()}
 							<kbd class="rounded bg-white/20 px-1.5 py-0.5 text-xs">Esc</kbd>
 							{m.esc_to_cancel()}
@@ -271,7 +271,7 @@
 						<div
 							class="rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary shadow-lg"
 						>
-							<span class="material-symbols-outlined align-middle text-sm">anchor</span>
+							<Icon name="anchor" class="size-4 align-middle" />
 							{m.click_on_line_to_place_anchor()}
 							<kbd class="rounded bg-white/20 px-1.5 py-0.5 text-xs">Esc</kbd>
 							{m.esc_to_cancel()}
@@ -300,7 +300,7 @@
 
 	<Dialog bind:open={editorState.deleteStationOpen}>
 		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 		{/snippet}
 		{#snippet title()}{m.delete_station()}{/snippet}
 		<p>{m.delete_station_confirm()}</p>
@@ -328,7 +328,7 @@
 
 	<Dialog bind:open={editorState.deleteLineOpen}>
 		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 		{/snippet}
 		{#snippet title()}{m.delete_line()}{/snippet}
 		<p>{m.delete_line_confirm()}</p>
@@ -356,7 +356,7 @@
 
 	<Dialog bind:open={editorState.deleteAnchorOpen}>
 		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 		{/snippet}
 		{#snippet title()}{m.delete_anchor()}{/snippet}
 		<p>{m.delete_anchor_confirm()}</p>

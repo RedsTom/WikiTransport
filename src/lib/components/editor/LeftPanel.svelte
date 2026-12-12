@@ -6,6 +6,7 @@
 	import StationsTab from './StationsTab.svelte';
 	import TunnelsTab from './TunnelsTab.svelte';
 	import GuidePanel from './GuidePanel.svelte';
+	import { IconButton, Icon } from '$lib/components/ui';
 
 	let { width = $bindable(320) }: { width: number } = $props();
 </script>
@@ -28,9 +29,9 @@
 				{m.guide()}
 			{/if}
 		</h2>
-		<button class="m3-icon-button" onclick={() => (editorState.leftTab = null)}>
-			<span class="material-symbols-outlined">chevron_left</span>
-		</button>
+		<IconButton onclick={() => (editorState.leftTab = null)}>
+			<Icon name="chevron_left" />
+		</IconButton>
 	</div>
 	<div class="min-h-0 flex-1 overflow-y-auto p-2">
 		{#if editorState.leftTab === 'overview'}

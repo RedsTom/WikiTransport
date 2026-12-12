@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { createSelect } from '@melt-ui/svelte';
+	import * as ShadcnSelect from '$lib/components/ui/select';
+	import { Label } from '$lib/components/ui/label';
+	import { cn } from '$lib/utils/cn';
 
 	let {
 		label = '',
@@ -15,36 +17,23 @@
 		[key: string]: unknown;
 	} = $props();
 
-	const {
-		elements: { trigger, menu, option },
-		states: { selected, selectedLabel }
-	} = createSelect();
-
-	$effect(() => {
-		const sel = $selected;
-		if (sel && typeof sel.value === 'string' && sel.value !== value) {
-			value = sel.value;
-		}
-	});
+	let selectedLabel = $derived(options.find((o) => o.value === value)?.label ?? label);
 </script>
 
-<div class="m3-select {className}" {...rest}>
-	<button
-		{...$trigger}
-		use:trigger
-		class="m3-select__trigger"
-		data-has-value={!!$selectedLabel || undefined}
-	>
-		<span class="m3-field__label">{label}</span>
-		<span class="flex-1 text-left text-sm">{$selectedLabel || label}</span>
-		<span class="material-symbols-outlined text-sm text-on-surface-variant">unfold_more</span>
-	</button>
-
-	<div {...$menu} use:menu class="m3-select__menu">
-		{#each options as opt, i (i)}
-			<button {...$option(opt)} use:option class="m3-select__option">
-				{opt.label}
-			</button>
-		{/each}
-	</div>
+<div class={cn('flex w-full min-w-0 flex-col gap-1.5', className)} {...rest}>
+	{#if label}
+		<Label class="text-xs font-medium text-muted-foreground">{label}</Label>
+	{/if}
+	<ShadcnSelect.Root type="single" bind:value>
+		<ShadcnSelect.Trigger class="w-full">
+			{selectedLabel}
+		</ShadcnSelect.Trigger>
+		<ShadcnSelect.Content>
+			{#each options as opt (opt.value)}
+				<ShadcnSelect.Item value={opt.value} label={opt.label}>
+					{opt.label}
+				</ShadcnSelect.Item>
+			{/each}
+		</ShadcnSelect.Content>
+	</ShadcnSelect.Root>
 </div>

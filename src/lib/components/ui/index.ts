@@ -15,3 +15,5 @@ export { default as StationSelector } from './StationSelector.svelte';
 export { default as ModeButton } from './ModeButton.svelte';
 export { default as LinePicker } from './LinePicker.svelte';
 export { default as CookieBanner } from './CookieBanner.svelte';
+export { default as ColorPicker } from './ColorPicker.svelte';
+export { default as Icon } from './Icon.svelte';

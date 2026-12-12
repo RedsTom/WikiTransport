@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Icon } from '$lib/components/ui';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
@@ -159,7 +160,7 @@
 		<span
 			class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-on-surface-variant"
 		>
-			<span class="material-symbols-outlined text-sm">search</span>
+			<Icon name="search" class="size-4" />
 		</span>
 		<input
 			type="text"
@@ -189,9 +190,7 @@
 					onmouseenter={() => editorState.setHovered({ kind: 'tunnel', key: item.key })}
 					onmouseleave={() => editorState.setHovered(null)}
 				>
-					<span class="material-symbols-outlined text-sm text-on-surface-variant/60"
-						>linear_scale</span
-					>
+					<Icon name="linear_scale" class="size-4 text-on-surface-variant/60" />
 					<span class="truncate text-xs">{endpointLabel(item.u)} → {endpointLabel(item.v)}</span>
 					<div class="ml-auto flex items-center gap-0.5">
 						{#each item.lineIds as lid (lid)}
@@ -221,15 +220,10 @@
 						class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-surface-variant/60"
 						onclick={() => toggleCollapse(group.lineId)}
 					>
-						<span
-							class="material-symbols-outlined text-base transition-transform {collapsed.has(
-								group.lineId
-							)
-								? '-rotate-90'
-								: ''}"
-						>
-							expand_more
-						</span>
+						<Icon
+							name="expand_more"
+							class="size-4 transition-transform {collapsed.has(group.lineId) ? '-rotate-90' : ''}"
+						/>
 						<span
 							class="block h-3 w-3 shrink-0 rounded-full"
 							style="background:{line?.color ?? '#888'}"
@@ -274,9 +268,7 @@
 					onmouseenter={() => editorState.setHovered({ kind: 'corner', key: item.key })}
 					onmouseleave={() => editorState.setHovered(null)}
 				>
-					<span class="material-symbols-outlined text-sm text-on-surface-variant/60"
-						>trip_origin</span
-					>
+					<Icon name="trip_origin" class="size-4 text-on-surface-variant/60" />
 					<span class="truncate text-xs">{item.label}</span>
 					<span class="ml-auto text-xs text-on-surface-variant/60">
 						{item.radius > 0 ? `${item.radius}px` : '—'}

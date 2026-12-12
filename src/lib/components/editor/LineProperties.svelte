@@ -9,7 +9,15 @@
 	import type { Line } from '$lib/types';
 	import { DND_DROP_TARGET_STYLE, LINE_WIDTH } from '$lib/constants/schematic';
 
-	import { Button, TextField, IconButton, NumberInput, Tooltip } from '$lib/components/ui';
+	import {
+		Button,
+		TextField,
+		IconButton,
+		NumberInput,
+		Tooltip,
+		ColorPicker,
+		Icon
+	} from '$lib/components/ui';
 
 	const flipDurationMs = 200;
 
@@ -20,6 +28,16 @@
 	let lineZIndex = $state(0);
 
 	let selectedLine = $derived(editorState.lines.find((l) => l.id === editorState.selectedLineId));
+
+	let projectColors = $derived(
+		Array.from(
+			new Set(
+				editorState.lines
+					.map((l) => l.color?.trim().toLowerCase())
+					.filter((c): c is string => Boolean(c))
+			)
+		)
+	);
 
 	$effect(() => {
 		if (selectedLine) {
@@ -206,16 +224,13 @@
 		onchange={() => updateLine({ name: lineName })}
 	/>
 
-	<div class="flex flex-col gap-2">
-		<label class="text-sm text-on-surface-variant" for="color-picker">{m.color()}</label>
-		<input
-			id="color-picker"
-			type="color"
-			bind:value={lineColor}
-			onchange={() => updateLine({ color: lineColor })}
-			class="h-9 w-full cursor-pointer rounded-md border border-outline/20 bg-transparent p-0.5"
-		/>
-	</div>
+	<ColorPicker
+		id="color-picker"
+		label={m.color()}
+		swatches={projectColors}
+		bind:value={lineColor}
+		onchange={(color) => updateLine({ color })}
+	/>
 
 	<NumberInput
 		label={m.z_index()}
@@ -244,24 +259,23 @@
 				disabled={lineStrokeWidth === LINE_WIDTH}
 				class="!text-xs"
 			>
-				<span
-					class="material-symbols-outlined text-sm {lineStrokeWidth === LINE_WIDTH
-						? 'text-outline/40'
-						: ''}">undo</span
-				>
+				<Icon
+					name="undo"
+					class="size-4 {lineStrokeWidth === LINE_WIDTH ? 'text-outline/40' : ''}"
+				/>
 			</IconButton>
 		</Tooltip>
 	</div>
 
-	<div class="flex flex-col gap-2">
-		<label class="text-sm text-on-surface-variant" for="dash-pattern-select"
+	<div class="flex w-full flex-col gap-1.5">
+		<label class="text-xs font-medium text-muted-foreground" for="dash-pattern-select"
 			>{m.dash_pattern()}</label
 		>
 		<select
 			id="dash-pattern-select"
 			bind:value={lineDashPattern}
 			onchange={() => updateLine({ dashPattern: lineDashPattern })}
-			class="rounded-md border border-outline/20 bg-transparent px-3 py-1.5 text-sm"
+			class="h-9 w-full rounded-md border border-input bg-background px-2.5 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 		>
 			<option value="">{m.solid()}</option>
 			<option value="4,4">{m.dashed_short()}</option>
@@ -280,7 +294,7 @@
 			<div
 				class="flex items-center gap-2 rounded-md bg-surface-variant/60 px-2 py-1.5 text-sm font-medium"
 			>
-				<span class="material-symbols-outlined text-sm">location_on</span>
+				<Icon name="location_on" class="size-4" />
 				<span>{firstStation.station.name}</span>
 			</div>
 		{/if}
@@ -312,14 +326,14 @@
 						}}
 					>
 						{#if item.type === 'station'}
-							<span class="material-symbols-outlined text-sm">location_on</span>
+							<Icon name="location_on" class="size-4" />
 							<span>{item.stationName}</span>
 						{:else}
 							<span
 								use:dragHandle
 								class="cursor-grab text-on-surface-variant active:cursor-grabbing"
 							>
-								<span class="material-symbols-outlined text-base">menu</span>
+								<Icon name="menu" class="size-4" />
 							</span>
 							<span class="flex-1 truncate"
 								>{m.anchor_coords({ x: item.schematicX!, y: item.schematicY! })}</span
@@ -330,7 +344,7 @@
 									await EditorService.deleteAnchor(editorState, item.anchorId!);
 								}}
 							>
-								<span class="material-symbols-outlined text-sm">remove</span>
+								<Icon name="remove" class="size-4" />
 							</IconButton>
 						{/if}
 					</div>
@@ -342,7 +356,7 @@
 			<div
 				class="flex items-center gap-2 rounded-md bg-surface-variant/60 px-2 py-1.5 text-sm font-medium"
 			>
-				<span class="material-symbols-outlined text-sm">location_on</span>
+				<Icon name="location_on" class="size-4" />
 				<span>{lastStation.station.name}</span>
 			</div>
 		{/if}
@@ -357,7 +371,7 @@
 			}
 		}}
 	>
-		<span class="material-symbols-outlined">delete</span>
+		<Icon name="delete" />
 		{m.delete()}
 	</Button>
 </div>

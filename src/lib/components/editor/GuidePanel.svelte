@@ -4,6 +4,7 @@
 	import { getSections, getSection } from '$lib/data/guide';
 	import type { GuideSection } from '$lib/data/guide';
 	import GuideContent from '$lib/components/ui/markdown/GuideContent.svelte';
+	import { IconButton, Icon } from '$lib/components/ui';
 
 	let currentId = $state<string | null>(null);
 
@@ -27,9 +28,9 @@
 {#if currentSection}
 	<div class="flex h-full flex-col">
 		<div class="flex items-center gap-2 border-b border-outline/20 px-3 py-2">
-			<button class="m3-icon-button shrink-0" onclick={goBack} aria-label={m.back()}>
-				<span class="material-symbols-outlined">arrow_back</span>
-			</button>
+			<IconButton class="shrink-0" onclick={goBack} aria-label={m.back()}>
+				<Icon name="arrow_back" />
+			</IconButton>
 			<h2 class="truncate text-sm font-bold text-on-surface">{currentSection.title}</h2>
 		</div>
 		<div class="min-h-0 flex-1 overflow-y-auto">
@@ -54,7 +55,7 @@
 					class="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-variant/40"
 					onclick={() => openSection(section.id)}
 				>
-					<span class="material-symbols-outlined shrink-0 text-lg text-primary">article</span>
+					<Icon name="article" class="size-5 shrink-0 text-primary" />
 					<div class="min-w-0 flex-1">
 						<div class="truncate text-sm font-medium text-on-surface">{section.title}</div>
 						{#if section.updated}
@@ -63,9 +64,7 @@
 							</div>
 						{/if}
 					</div>
-					<span class="material-symbols-outlined shrink-0 text-base text-on-surface-variant/40"
-						>chevron_right</span
-					>
+					<Icon name="chevron_right" class="size-4 shrink-0 text-on-surface-variant/40" />
 				</button>
 			{/each}
 		</div>

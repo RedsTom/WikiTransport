@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createProgress } from '@melt-ui/svelte';
+	import { cn } from '$lib/utils/cn';
 
 	let {
 		value = 0,
@@ -11,10 +11,6 @@
 		[key: string]: unknown;
 	} = $props();
 
-	const {
-		elements: { root }
-	} = createProgress();
-
 	const isDeterminate = $derived(value > 0);
 	const circumference = 2 * Math.PI * 10;
 	const dashLength = $derived(isDeterminate ? (circumference * value) / 100 : 45);
@@ -22,9 +18,7 @@
 </script>
 
 <div
-	{...$root}
-	use:root
-	class="m3-progress {className}"
+	class={cn('size-10 text-primary', !isDeterminate && 'animate-spin', className)}
 	data-state={isDeterminate ? 'loading' : 'indeterminate'}
 	role="progressbar"
 	aria-valuenow={isDeterminate ? value : undefined}

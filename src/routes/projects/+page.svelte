@@ -14,11 +14,11 @@
 
 	import {
 		Button,
-		Fab,
 		Dialog,
 		TextField,
 		NativeSelect,
-		CircularProgress
+		CircularProgress,
+		Icon
 	} from '$lib/components/ui';
 
 	let projects = $state<Project[]>([]);
@@ -157,11 +157,11 @@
 	<title>{m.app_title()} - {m.my_projects()}</title>
 </svelte:head>
 
-<div class="mx-auto max-w-4xl p-6">
-	<header class="mb-8 flex items-center justify-between">
+<div class="mx-auto max-w-6xl px-6 py-6">
+	<header class="mb-8 flex items-center justify-between border-b border-border pb-4">
 		<a
 			href={resolve('/')}
-			class="flex items-center gap-2 text-xl font-bold text-on-surface no-underline transition-opacity hover:opacity-70"
+			class="flex items-center gap-2 text-xl font-bold text-foreground no-underline transition-opacity hover:opacity-70"
 		>
 			<img src="/assets/logo.svg" alt="WikiTransport" class="h-8 w-8" />
 			{m.app_title()}
@@ -170,28 +170,17 @@
 		<div class="flex items-center gap-6">
 			<a
 				href={resolve('/guide')}
-				class="text-sm font-medium text-on-surface-variant transition-colors hover:text-primary"
+				class="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
 			>
 				{m.guide()}
 			</a>
 			<a
 				href={resolve('/changelogs')}
-				class="text-sm font-medium text-on-surface-variant transition-colors hover:text-primary"
+				class="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
 			>
 				{m.changelog()}
 			</a>
 			<LanguageSelector />
-
-			<div class="flex items-center gap-3">
-				<Button variant="outlined" onclick={handleImportClick}>
-					<span class="material-symbols-outlined">upload_file</span>
-					{m.import_project()}
-				</Button>
-				<Fab extended onclick={() => (isDialogOpen = true)}>
-					<span class="material-symbols-outlined">add</span>
-					{m.new_project()}
-				</Fab>
-			</div>
 		</div>
 	</header>
 
@@ -203,21 +192,33 @@
 		onchange={handleFileSelected}
 	/>
 
-	<h2 class="mb-4 text-xl text-on-surface-variant">{m.my_projects()}</h2>
-
 	<BetaNotice />
+
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+		<h2 class="text-xl font-semibold text-foreground">{m.my_projects()}</h2>
+		<div class="flex items-center gap-2">
+			<Button variant="outlined" onclick={handleImportClick}>
+				<Icon name="upload_file" class="size-4" />
+				{m.import_project()}
+			</Button>
+			<Button variant="filled" onclick={() => (isDialogOpen = true)}>
+				<Icon name="add" class="size-4" />
+				{m.new_project()}
+			</Button>
+		</div>
+	</div>
 
 	{#if projectsLoading}
 		<div class="flex items-center justify-center py-16">
 			<CircularProgress class="h-8 w-8" />
 		</div>
 	{:else if projects.length === 0}
-		<div class="rounded-xl border border-outline/20 bg-surface-variant p-12 text-center">
-			<span class="material-symbols-outlined mb-2 block text-4xl text-on-surface-variant">map</span>
-			<p class="text-on-surface-variant">{m.no_projects()}</p>
+		<div class="rounded-lg border border-border bg-muted/40 p-12 text-center">
+			<Icon name="map" class="mx-auto mb-2 block size-10 text-muted-foreground" />
+			<p class="text-muted-foreground">{m.no_projects()}</p>
 		</div>
 	{:else}
-		<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 			{#each projects as project (project.id)}
 				<ProjectCard {project} onexport={handleExport} onconfirmdelete={confirmDelete} />
 			{/each}
@@ -229,7 +230,7 @@
 
 <Dialog bind:open={isDialogOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">add</span>
+		<Icon name="add" />
 	{/snippet}
 	{#snippet title()}
 		{m.new_project()}
@@ -250,7 +251,7 @@
 
 <Dialog bind:open={deleteConfirmOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">delete</span>
+		<Icon name="delete" />
 	{/snippet}
 	{#snippet title()}
 		{m.delete()}
@@ -285,7 +286,7 @@
 
 <Dialog bind:open={importDialogOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">upload_file</span>
+		<Icon name="upload_file" />
 	{/snippet}
 	{#snippet title()}
 		{m.import_title()}
@@ -344,7 +345,7 @@
 
 <Dialog bind:open={importConfirmOpen}>
 	{#snippet icon()}
-		<span class="material-symbols-outlined">warning</span>
+		<Icon name="warning" />
 	{/snippet}
 	{#snippet title()}
 		{m.import_title()}

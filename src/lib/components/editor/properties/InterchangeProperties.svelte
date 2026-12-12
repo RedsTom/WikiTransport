@@ -7,7 +7,14 @@
 		formatInterchangeGroupName,
 		wouldCreateInterchangeCycle
 	} from '$lib/utils/interchange-links';
-	import { Button, TextField, IconButton, Tooltip, StationSelector } from '$lib/components/ui';
+	import {
+		Button,
+		TextField,
+		IconButton,
+		Tooltip,
+		StationSelector,
+		Icon
+	} from '$lib/components/ui';
 	import type { InterchangeGroup, InterchangeStyle, Station } from '$lib/types';
 
 	let group = $derived(editorState.selectedInterchangeGroup);
@@ -127,7 +134,7 @@
 {#if group}
 	<div class="flex flex-col gap-4">
 		<h3 class="flex items-center gap-2 text-sm font-bold tracking-wider text-primary uppercase">
-			<span class="material-symbols-outlined text-base">hub</span>
+			<Icon name="hub" class="size-4" />
 			{m.interchange_group()}
 		</h3>
 
@@ -141,7 +148,7 @@
 			>
 				<span>{m.interchange_style()}</span>
 				<Tooltip text={m.view_specific_property()}>
-					<span class="material-symbols-outlined text-xs text-outline">tune</span>
+					<Icon name="tune" class="size-3.5 text-outline" />
 				</Tooltip>
 			</div>
 			<div class="grid grid-cols-2 gap-1.5">
@@ -153,7 +160,7 @@
 						: 'border-outline/20 text-on-surface-variant hover:bg-surface-variant/60'}"
 					onclick={() => setStyle('narrow')}
 				>
-					<span class="material-symbols-outlined text-sm">link</span>
+					<Icon name="link" class="size-4" />
 					{m.interchange_style_narrow()}
 				</button>
 				<button
@@ -164,7 +171,7 @@
 						: 'border-outline/20 text-on-surface-variant hover:bg-surface-variant/60'}"
 					onclick={() => setStyle('pill')}
 				>
-					<span class="material-symbols-outlined text-sm">pill</span>
+					<Icon name="pill" class="size-4" />
 					{m.interchange_style_pill()}
 				</button>
 			</div>
@@ -202,18 +209,15 @@
 								text={isLabelHidden ? m.interchange_show_label() : m.interchange_hide_label()}
 							>
 								<IconButton class="!h-6 !w-6 shrink-0" onclick={() => handleToggleLabel(st.id!)}>
-									<span
-										class="material-symbols-outlined text-sm {isLabelHidden
-											? 'text-on-surface-variant/40'
-											: ''}"
-									>
-										{isLabelHidden ? 'visibility_off' : 'visibility'}
-									</span>
+									<Icon
+										name={isLabelHidden ? 'visibility_off' : 'visibility'}
+										class="size-4 {isLabelHidden ? 'text-on-surface-variant/40' : ''}"
+									/>
 								</IconButton>
 							</Tooltip>
 							<Tooltip text={m.interchange_remove_station()}>
 								<IconButton class="!h-6 !w-6 shrink-0" onclick={() => handleRemoveStation(st.id!)}>
-									<span class="material-symbols-outlined text-sm">close</span>
+									<Icon name="close" class="size-4" />
 								</IconButton>
 							</Tooltip>
 						</div>
@@ -223,9 +227,7 @@
 						{@const isLabelHidden = group.hiddenLabelStationIds.includes(st.id!)}
 						{@const colors = stationLineColors(st.id!)}
 						<div class="flex items-center gap-1.5 rounded bg-surface-variant/30 px-2 py-1 text-sm">
-							<span class="material-symbols-outlined text-xs text-on-surface-variant/60">
-								subdirectory_arrow_right
-							</span>
+							<Icon name="subdirectory_arrow_right" class="size-3.5 text-on-surface-variant/60" />
 							{#if colors.length > 0}
 								<div class="flex shrink-0 items-center gap-0.5">
 									{#each colors as color, ci (ci)}
@@ -247,13 +249,10 @@
 								text={isLabelHidden ? m.interchange_show_label() : m.interchange_hide_label()}
 							>
 								<IconButton class="!h-6 !w-6 shrink-0" onclick={() => handleToggleLabel(st.id!)}>
-									<span
-										class="material-symbols-outlined text-sm {isLabelHidden
-											? 'text-on-surface-variant/40'
-											: ''}"
-									>
-										{isLabelHidden ? 'visibility_off' : 'visibility'}
-									</span>
+									<Icon
+										name={isLabelHidden ? 'visibility_off' : 'visibility'}
+										class="size-4 {isLabelHidden ? 'text-on-surface-variant/40' : ''}"
+									/>
 								</IconButton>
 							</Tooltip>
 						</div>
@@ -281,7 +280,7 @@
 				<div class="flex flex-col gap-1">
 					{#each nestedGroups as child (child.id)}
 						<div class="flex items-center gap-1.5 rounded bg-surface-variant/60 px-2 py-1 text-sm">
-							<span class="material-symbols-outlined shrink-0 text-sm text-primary">hub</span>
+							<Icon name="hub" class="size-4 shrink-0 text-primary" />
 							<button
 								type="button"
 								class="flex-1 truncate text-left text-xs font-medium transition-colors hover:text-primary"
@@ -294,7 +293,7 @@
 							</span>
 							<Tooltip text={m.interchange_remove_station()}>
 								<IconButton class="!h-6 !w-6 shrink-0" onclick={() => handleUnnest(child.id!)}>
-									<span class="material-symbols-outlined text-sm">close</span>
+									<Icon name="close" class="size-4" />
 								</IconButton>
 							</Tooltip>
 						</div>
@@ -306,7 +305,7 @@
 				<select
 					bind:value={selectedChildToAdd}
 					onchange={handleNestSelected}
-					class="w-full rounded-md border border-outline/20 bg-transparent px-2.5 py-1.5 text-sm"
+					class="h-9 w-full rounded-md border border-input bg-background px-2.5 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 				>
 					<option value="">{m.interchange_add_group()}</option>
 					{#each availableGroupsToNest as candidate (candidate.id)}
@@ -317,7 +316,7 @@
 		</div>
 
 		<Button variant="filled" onclick={handleDelete}>
-			<span class="material-symbols-outlined">link_off</span>
+			<Icon name="link_off" />
 			{m.interchange_delete()}
 		</Button>
 	</div>

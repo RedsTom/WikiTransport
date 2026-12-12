@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { editorState } from '$lib/store/editor.svelte';
 	import * as m from '$lib/paraglide/messages.js';
-	import { Tooltip, IconButton } from '$lib/components/ui';
+	import { Tooltip, IconButton, Icon } from '$lib/components/ui';
 	import { findStationInterchangeGroups } from '$lib/utils/interchange-links';
 
 	function toggle(tab: 'general' | 'type' | 'line' | 'station' | 'interchange' | 'segment') {
@@ -48,7 +48,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">settings</span>
+			<Icon name="settings" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.type_heading()}>
@@ -59,7 +59,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">palette</span>
+			<Icon name="palette" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.line()}>
@@ -70,7 +70,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">route</span>
+			<Icon name="route" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.station()}>
@@ -81,7 +81,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">location_on</span>
+			<Icon name="location_on" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.interchange_group()}>
@@ -92,7 +92,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">hub</span>
+			<Icon name="hub" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.tunnels()}>
@@ -103,7 +103,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">linear_scale</span>
+			<Icon name="linear_scale" />
 		</IconButton>
 	</Tooltip>
 </aside>

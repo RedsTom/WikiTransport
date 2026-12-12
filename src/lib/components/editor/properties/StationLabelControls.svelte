@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
-	import { Tooltip, NumberInput } from '$lib/components/ui';
+	import { Tooltip, NumberInput, Icon } from '$lib/components/ui';
 	import { DIR_ARROWS, ANCHOR_ICONS } from '$lib/constants/schematic';
 	import DirectionGrid from './DirectionGrid.svelte';
 
@@ -40,7 +40,7 @@
 		<div class="flex items-center justify-between text-sm text-on-surface-variant">
 			<span>{m.subtitle_alignment()}</span>
 			<Tooltip text={m.view_specific_property()}>
-				<span class="material-symbols-outlined text-xs text-outline">tune</span>
+				<Icon name="tune" class="size-3.5 text-outline" />
 			</Tooltip>
 		</div>
 		<div class="flex w-full overflow-hidden rounded-md border border-outline/20">
@@ -52,7 +52,7 @@
 						: 'text-on-surface-variant hover:bg-surface-variant'}"
 					onclick={() => onsubtitlealign(subtitleAlign === opt.value ? '' : opt.value)}
 				>
-					<span class="material-symbols-outlined">{opt.icon}</span>
+					<Icon name={opt.icon} />
 				</button>
 			{/each}
 		</div>
@@ -79,7 +79,7 @@
 	<div class="flex items-center justify-between text-sm text-on-surface-variant">
 		<span>{m.label_distance()}</span>
 		<Tooltip text={m.view_specific_property()}>
-			<span class="material-symbols-outlined text-xs text-outline">tune</span>
+			<Icon name="tune" class="size-3.5 text-outline" />
 		</Tooltip>
 	</div>
 	<div class="flex items-end gap-2">
@@ -90,13 +90,13 @@
 			class="flex-1"
 		/>
 		<button
-			class="mb-0.5 flex aspect-square w-8 items-center justify-center rounded-md border p-1 text-base transition-colors {ratioLocked
-				? 'border-primary bg-primary-container text-primary'
-				: 'border-outline/20 text-on-surface-variant hover:border-outline hover:text-on-surface'}"
+			class="flex size-9 shrink-0 items-center justify-center rounded-md border transition-colors {ratioLocked
+				? 'border-primary bg-primary/10 text-primary'
+				: 'border-input text-muted-foreground hover:border-ring/60 hover:text-foreground'}"
 			onclick={ontoggleratio}
 			title={ratioLocked ? m.unlock_ratio() : m.lock_ratio()}
 		>
-			<span class="material-symbols-outlined text-sm">{ratioLocked ? 'lock' : 'lock_open'}</span>
+			<Icon name={ratioLocked ? 'lock' : 'lock_open'} class="size-4" />
 		</button>
 		<NumberInput
 			label={m.anchor_y({ dy: anchorDy })}

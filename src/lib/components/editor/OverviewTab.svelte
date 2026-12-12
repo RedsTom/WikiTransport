@@ -7,7 +7,7 @@
 	import { TransitTypeService } from '$lib/services/TransitTypeService';
 	import { StationService } from '$lib/services/StationService';
 	import type { Line } from '$lib/types';
-	import { IconButton, ContextMenu, Dialog, Button } from '$lib/components/ui';
+	import { IconButton, ContextMenu, Dialog, Button, Icon } from '$lib/components/ui';
 	import { useContextMenu } from '$lib/utils/useContextMenu.svelte';
 	import type { ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -244,7 +244,7 @@
 		>
 			<div class="flex min-w-0 flex-1 items-center gap-2">
 				<span
-					class="material-symbols-outlined text-sm text-on-surface-variant"
+					class="inline-flex text-on-surface-variant"
 					role="button"
 					tabindex="0"
 					onclick={(e: MouseEvent) => {
@@ -258,12 +258,10 @@
 						}
 					}}
 				>
-					{isCollapsed ? 'chevron_right' : 'expand_more'}
+					<Icon name={isCollapsed ? 'chevron_right' : 'expand_more'} class="size-4" />
 				</span>
 				{#if type.icon}
-					<span class="material-symbols-outlined text-base text-on-surface-variant"
-						>{type.icon}</span
-					>
+					<Icon name={type.icon} class="size-4 text-on-surface-variant" />
 				{/if}
 				<h3 class="truncate text-sm font-bold text-on-surface-variant">{type.name}</h3>
 				<span class="shrink-0 text-xs text-on-surface-variant/60">({linesOfType.length})</span>
@@ -274,7 +272,7 @@
 				onclick={(e: MouseEvent) => e.stopPropagation()}
 			>
 				<IconButton onclick={() => handleAddLine(type.id!)}>
-					<span class="material-symbols-outlined text-sm">add</span>
+					<Icon name="add" class="size-4" />
 				</IconButton>
 			</div>
 		</div>
@@ -317,7 +315,7 @@
 {#if deleteTypeConfirmOpen}
 	<Dialog bind:open={deleteTypeConfirmOpen}>
 		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 		{/snippet}
 		{#snippet title()}{m.delete()}{/snippet}
 		<p>{m.delete_type_confirm()}</p>

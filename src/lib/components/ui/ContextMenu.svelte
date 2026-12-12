@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom';
 	import { tick, type Snippet } from 'svelte';
@@ -220,12 +221,12 @@
 				>
 					<div class="context-menu__item-content">
 						{#if entry.icon}
-							<span class="context-menu__icon material-symbols-outlined">{entry.icon}</span>
+							<Icon name={entry.icon} class="context-menu__icon" />
 						{/if}
 						<span class="context-menu__label">{entry.label}</span>
 					</div>
 					{#if entry.children}
-						<span class="context-menu__chevron material-symbols-outlined">chevron_right</span>
+						<Icon name="chevron_right" class="context-menu__chevron" />
 					{/if}
 				</div>
 
@@ -242,11 +243,11 @@
 							{@render submenu(entry, () => onclose())}
 						{:else}
 							{#if entry.searchable}
-								<div class="m3-menu__search">
-									<span class="m3-menu__search-icon material-symbols-outlined">search</span>
+								<div class="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
+									<Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
 									<input
 										type="text"
-										class="m3-menu__search-input"
+										class="min-w-0 flex-1 border-none bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/70"
 										placeholder={m.search_lines()}
 										bind:value={submenuSearch}
 										onclick={(e) => e.stopPropagation()}
@@ -262,13 +263,19 @@
 							{/if}
 							{#each visibleChildren as sub, j (j)}
 								{#if sub.groupLabel}
-									<div class="m3-menu__group-label">{sub.label}</div>
+									<div
+										class="px-2 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+									>
+										{sub.label}
+									</div>
 								{:else if sub.separator}
-									<div class="m3-menu__separator" role="separator"></div>
+									<div class="my-1 h-px bg-border" role="separator"></div>
 								{:else}
 									<!-- svelte-ignore a11y_click_events_have_key_events -->
 									<div
-										class="m3-menu__item {sub.disabled ? 'context-menu__item--disabled' : ''}"
+										class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground {sub.disabled
+											? 'context-menu__item--disabled'
+											: ''}"
 										role="menuitem"
 										tabindex={sub.disabled ? -1 : 0}
 										onclick={() => handleItemClick(sub)}
@@ -281,9 +288,7 @@
 													style="background:{sub.icon}"
 												></div>
 											{:else}
-												<span class="material-symbols-outlined" style="font-size:1rem"
-													>{sub.icon}</span
-												>
+												<Icon name={sub.icon} class="size-4" />
 											{/if}
 										{/if}
 										<span>{sub.label}</span>
@@ -304,12 +309,12 @@
 		z-index: 9999;
 		min-width: 180px;
 		padding: 4px;
-		border-radius: 8px;
-		background: var(--color-surface, #ffffff);
-		border: 1px solid var(--color-outline-variant, #cac4d0);
+		border-radius: var(--radius);
+		background: var(--popover);
+		border: 1px solid var(--border);
 		box-shadow:
-			0 4px 16px rgba(0, 0, 0, 0.3),
-			0 1px 4px rgba(0, 0, 0, 0.2);
+			0 10px 15px -3px rgb(0 0 0 / 0.1),
+			0 4px 6px -4px rgb(0 0 0 / 0.1);
 		animation: context-menu-enter 0.12s ease-out;
 		transform-origin: top left;
 		outline: none;
@@ -355,22 +360,10 @@
 		gap: 8px;
 		min-width: 0;
 	}
-	.context-menu__icon {
-		font-size: 1.125rem;
-		width: 1.125rem;
-		height: 1.125rem;
-		flex-shrink: 0;
-	}
 	.context-menu__label {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	.context-menu__chevron {
-		font-size: 1rem;
-		margin-left: auto;
-		flex-shrink: 0;
-		opacity: 0.6;
 	}
 	.context-menu__separator {
 		height: 1px;
@@ -382,13 +375,15 @@
 		position: absolute;
 		left: 100%;
 		top: 0;
-		min-width: 160px;
+		min-width: 180px;
 		padding: 4px;
 		margin-left: 4px;
-		border-radius: 8px;
-		background: var(--color-surface, #ffffff);
-		border: 1px solid var(--color-outline-variant, #cac4d0);
-		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+		border-radius: var(--radius);
+		background: var(--popover);
+		border: 1px solid var(--border);
+		box-shadow:
+			0 10px 15px -3px rgb(0 0 0 / 0.1),
+			0 4px 6px -4px rgb(0 0 0 / 0.1);
 		animation: context-menu-enter 0.1s ease-out;
 		transform-origin: top left;
 	}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import * as ShadcnDialog from '$lib/components/ui/dialog';
+	import { cn } from '$lib/utils/cn';
+
 	let {
 		open = $bindable(false),
 		onclose,
@@ -19,51 +22,39 @@
 		[key: string]: unknown;
 	} = $props();
 
-	let dialogEl: HTMLDialogElement;
-
-	$effect(() => {
-		const el = dialogEl;
-		if (!el) return;
-		if (open && !el.open) {
-			el.showModal();
-			requestAnimationFrame(() => {
-				const auto = el.querySelector('[autofocus]') as HTMLElement | null;
-				if (auto) auto.focus();
-			});
-		} else if (!open && el.open) {
-			el.close();
-		}
-	});
-
-	function handleClose() {
-		if (open) {
-			open = false;
+	function handleOpenChange(nextOpen: boolean) {
+		open = nextOpen;
+		if (!nextOpen) {
 			onclose?.();
 		}
 	}
 </script>
 
-<dialog bind:this={dialogEl} onclose={handleClose} class="m3-dialog {className}" {...rest}>
-	<div class="m3-dialog__header">
-		{#if icon}
-			<div class="m3-dialog__icon">
-				{@render icon()}
+<ShadcnDialog.Root bind:open onOpenChange={handleOpenChange}>
+	<ShadcnDialog.Content class={cn('sm:max-w-[35rem]', className)} showCloseButton={false} {...rest}>
+		<ShadcnDialog.Header class="flex-row items-center gap-3 space-y-0">
+			{#if icon}
+				<div
+					class="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
+				>
+					{@render icon()}
+				</div>
+			{/if}
+			{#if title}
+				<ShadcnDialog.Title class="text-lg font-semibold text-foreground">
+					{@render title()}
+				</ShadcnDialog.Title>
+			{/if}
+		</ShadcnDialog.Header>
+		{#if children}
+			<div class="text-sm text-muted-foreground">
+				{@render children()}
 			</div>
 		{/if}
-		{#if title}
-			<div class="m3-dialog__title">
-				{@render title()}
-			</div>
+		{#if actions}
+			<ShadcnDialog.Footer>
+				{@render actions()}
+			</ShadcnDialog.Footer>
 		{/if}
-	</div>
-	{#if children}
-		<div class="m3-dialog__body">
-			{@render children()}
-		</div>
-	{/if}
-	{#if actions}
-		<div class="m3-dialog__actions">
-			{@render actions()}
-		</div>
-	{/if}
-</dialog>
+	</ShadcnDialog.Content>
+</ShadcnDialog.Root>

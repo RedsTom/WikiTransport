@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Button as ShadcnButton } from '$lib/components/ui/button';
+	import { cn } from '$lib/utils/cn';
+
 	let {
 		extended = false,
 		disabled = false,
@@ -18,12 +21,18 @@
 	} = $props();
 </script>
 
-<button
+<ShadcnButton
+	variant="default"
+	size={extended ? 'lg' : 'icon-lg'}
 	{type}
 	{disabled}
 	{onclick}
-	class="m3-fab m3-fab--{extended ? 'extended' : 'regular'} {className}"
+	class={cn(
+		'rounded-lg shadow-md hover:shadow-lg',
+		extended ? 'h-9 gap-2 px-4' : 'size-11',
+		className
+	)}
 	{...rest}
 >
 	{@render children?.()}
-</button>
+</ShadcnButton>

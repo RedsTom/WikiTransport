@@ -3,7 +3,9 @@
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages.js';
 	import type { Project } from '$lib/types';
-	import { Button, IconButton, DropdownMenu } from '$lib/components/ui';
+	import { Button, IconButton, DropdownMenu, Icon } from '$lib/components/ui';
+	import * as Card from '$lib/components/ui/card';
+	import { Badge } from '$lib/components/ui/badge';
 
 	let {
 		project,
@@ -16,18 +18,22 @@
 	} = $props();
 </script>
 
-<div
-	class="group relative flex flex-col gap-2 rounded-xl border border-outline/20 bg-surface-variant p-4 transition-shadow hover:shadow-md"
->
-	<h3 class="text-lg font-bold text-on-surface">{project.name}</h3>
-	<p class="flex items-center gap-1 text-sm text-on-surface-variant">
-		<span class="material-symbols-outlined text-sm">location_city</span>
-		{project.city}
-	</p>
-	<p class="text-xs text-on-surface-variant opacity-70">
-		{new Date(project.updatedAt).toLocaleDateString()}
-	</p>
-	<div class="mt-4 flex gap-2">
+<Card.Root class="group relative flex flex-col justify-between transition-shadow hover:shadow-md">
+	<Card.Header class="gap-2 pb-2">
+		<Card.Title class="truncate text-base font-semibold">{project.name}</Card.Title>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if project.city}
+				<Badge variant="secondary" class="gap-1 font-normal">
+					<Icon name="location_city" class="size-3" />
+					{project.city}
+				</Badge>
+			{/if}
+			<Card.Description class="text-xs">
+				{new Date(project.updatedAt).toLocaleDateString()}
+			</Card.Description>
+		</div>
+	</Card.Header>
+	<Card.Footer class="gap-2 pt-0">
 		<div class="flex-1">
 			<Button
 				variant="filled"
@@ -52,11 +58,11 @@
 			]}
 		>
 			<IconButton>
-				<span class="material-symbols-outlined">download</span>
+				<Icon name="download" class="size-4" />
 			</IconButton>
 		</DropdownMenu>
 		<IconButton onclick={() => onconfirmdelete(project.id!)}>
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" class="size-4" />
 		</IconButton>
-	</div>
-</div>
+	</Card.Footer>
+</Card.Root>

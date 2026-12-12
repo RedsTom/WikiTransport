@@ -2,7 +2,7 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { editorState } from '$lib/store/editor.svelte';
 	import { EditorService } from '$lib/services/EditorService';
-	import { Button, Tooltip, IconButton, StationSelector } from '$lib/components/ui';
+	import { Button, Tooltip, IconButton, StationSelector, Icon } from '$lib/components/ui';
 	import {
 		findStationInterchangeGroups,
 		formatInterchangeGroupName
@@ -61,11 +61,11 @@
 <div class="flex flex-col gap-2 rounded-lg bg-surface-variant/40 p-3">
 	<div class="flex items-center justify-between text-sm text-on-surface-variant">
 		<span class="flex items-center gap-1">
-			<span class="material-symbols-outlined text-base">hub</span>
+			<Icon name="hub" class="size-4" />
 			{m.interchange_group()}
 		</span>
 		<Tooltip text={m.view_specific_property()}>
-			<span class="material-symbols-outlined text-xs text-outline">tune</span>
+			<Icon name="tune" class="size-3.5 text-outline" />
 		</Tooltip>
 	</div>
 
@@ -75,7 +75,7 @@
 			onclick={() =>
 				EditorService.groupStationsAsInterchange(editorState, editorState.selectedStationIds)}
 		>
-			<span class="material-symbols-outlined text-base">link</span>
+			<Icon name="link" class="size-4" />
 			{m.group_interchange()}
 		</Button>
 	{:else}
@@ -97,13 +97,13 @@
 								class="!h-6 !w-6 shrink-0"
 								onclick={() => editorState.selectInterchangeGroup(g.id!)}
 							>
-								<span class="material-symbols-outlined text-sm">chevron_right</span>
+								<Icon name="chevron_right" class="size-4" />
 							</IconButton>
 						</Tooltip>
 						{#if stationId != null && g.stationIds.includes(stationId)}
 							<Tooltip text={m.interchange_remove_station()}>
 								<IconButton class="!h-6 !w-6 shrink-0" onclick={() => removeFromGroup(g.id!)}>
-									<span class="material-symbols-outlined text-sm">close</span>
+									<Icon name="close" class="size-4" />
 								</IconButton>
 							</Tooltip>
 						{/if}

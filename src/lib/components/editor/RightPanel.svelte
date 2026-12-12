@@ -8,6 +8,7 @@
 	import ProjectProperties from './ProjectProperties.svelte';
 	import SegmentPanel from './properties/SegmentPanel.svelte';
 	import InterchangeProperties from './properties/InterchangeProperties.svelte';
+	import { IconButton, Icon } from '$lib/components/ui';
 
 	let { width = $bindable(320) }: { width: number } = $props();
 
@@ -47,9 +48,9 @@
 				{editorState.selectedCorner ? m.corner_rounding() : m.tunnel()}
 			{/if}
 		</h2>
-		<button class="m3-icon-button" onclick={() => (editorState.rightTab = null)}>
-			<span class="material-symbols-outlined">chevron_right</span>
-		</button>
+		<IconButton onclick={() => (editorState.rightTab = null)}>
+			<Icon name="chevron_right" />
+		</IconButton>
 	</div>
 	<div class="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
 		{#if editorState.rightTab === 'general'}

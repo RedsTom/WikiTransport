@@ -3,7 +3,7 @@
 	import { editorState } from '$lib/store/editor.svelte';
 	import { TransitTypeService } from '$lib/services/TransitTypeService';
 	import { EditorService } from '$lib/services/EditorService';
-	import { TextField, Tooltip, Select, Button, Dialog } from '$lib/components/ui';
+	import { TextField, Tooltip, Select, Button, Dialog, Icon } from '$lib/components/ui';
 	import type { TransitType, IconShape } from '$lib/types';
 
 	const ICON_OPTIONS = [
@@ -100,34 +100,32 @@
 							: 'border-outline/20 text-on-surface-variant hover:border-outline hover:text-on-surface'}"
 						onclick={() => updateType({ icon: typeIcon === iconName ? '' : iconName })}
 					>
-						<span class="material-symbols-outlined">{iconName}</span>
+						<Icon name={iconName} />
 					</button>
 				</Tooltip>
 			{/each}
 		</div>
 	</div>
 
-	<div class="m3-field">
-		<Select
-			label={m.shape()}
-			options={[
-				{ value: 'circle', label: m.circle() },
-				{ value: 'square', label: m.square() },
-				{ value: 'diamond', label: m.diamond() },
-				{ value: 'pill', label: m.pill() }
-			]}
-			bind:value={typeShape}
-		/>
-	</div>
+	<Select
+		label={m.shape()}
+		options={[
+			{ value: 'circle', label: m.circle() },
+			{ value: 'square', label: m.square() },
+			{ value: 'diamond', label: m.diamond() },
+			{ value: 'pill', label: m.pill() }
+		]}
+		bind:value={typeShape}
+	/>
 
 	<Button variant="filled" onclick={() => (deleteConfirmOpen = true)}>
-		<span class="material-symbols-outlined">delete</span>
+		<Icon name="delete" />
 		{m.delete()}
 	</Button>
 
 	<Dialog bind:open={deleteConfirmOpen}>
 		{#snippet icon()}
-			<span class="material-symbols-outlined">delete</span>
+			<Icon name="delete" />
 		{/snippet}
 		{#snippet title()}{m.delete()}{/snippet}
 		<p>{m.delete_type_confirm()}</p>

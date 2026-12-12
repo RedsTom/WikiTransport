@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import LanguageSelector from '$lib/components/ui/LanguageSelector.svelte';
+	import { IconButton, Icon } from '$lib/components/ui';
 
 	let expandedVersions = $state<Record<string, boolean>>({});
 
@@ -32,9 +33,9 @@
 
 <div class="mx-auto min-h-screen max-w-3xl px-4 py-6">
 	<header class="mb-8 flex items-center gap-3">
-		<button class="m3-icon-button" onclick={() => goto(resolve('/projects'))} aria-label={m.back()}>
-			<span class="material-symbols-outlined">arrow_back</span>
-		</button>
+		<IconButton onclick={() => goto(resolve('/projects'))} aria-label={m.back()}>
+			<Icon name="arrow_back" />
+		</IconButton>
 		<h1 class="flex-1 text-xl font-bold text-on-surface">{m.changelog()}</h1>
 		<LanguageSelector />
 	</header>
@@ -71,9 +72,10 @@
 					class="mt-3 flex items-center gap-1 text-sm text-primary transition-opacity hover:opacity-80"
 					onclick={() => toggleVersion(entry.version)}
 				>
-					<span class="material-symbols-outlined text-base"
-						>{expandedVersions[entry.version] ? 'expand_less' : 'expand_more'}</span
-					>
+					<Icon
+						name={expandedVersions[entry.version] ? 'expand_less' : 'expand_more'}
+						class="size-4"
+					/>
 					{expandedVersions[entry.version] ? m.show_less() : m.show_more()}
 				</button>
 			</article>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Tooltip } from '$lib/components/ui';
+	import { Tooltip, Icon } from '$lib/components/ui';
 
 	let {
 		title = '',
@@ -27,7 +27,7 @@
 		<span>{title}</span>
 		{#if tooltip}
 			<Tooltip text={tooltip}>
-				<span class="material-symbols-outlined text-xs text-outline">tune</span>
+				<Icon name="tune" class="size-3.5 text-outline" />
 			</Tooltip>
 		{/if}
 	</div>
@@ -44,7 +44,7 @@
 							onclick={() => onchange(dir)}
 							title={dir}
 						>
-							<span class="material-symbols-outlined">{iconMap[dir]}</span>
+							<Icon name={iconMap[dir]} />
 						</button>
 					{:else}
 						<div class="aspect-square w-9"></div>

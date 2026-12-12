@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { editorState } from '$lib/store/editor.svelte';
 	import * as m from '$lib/paraglide/messages.js';
-	import { Tooltip, IconButton } from '$lib/components/ui';
+	import { Tooltip, IconButton, Icon } from '$lib/components/ui';
 
 	function toggle(tab: 'overview' | 'types' | 'stations' | 'tunnels' | 'guide') {
 		editorState.leftTab = editorState.leftTab === tab ? null : tab;
@@ -18,7 +18,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">map</span>
+			<Icon name="map" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.line_types()}>
@@ -28,7 +28,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">category</span>
+			<Icon name="category" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.stations()}>
@@ -38,7 +38,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">location_on</span>
+			<Icon name="location_on" />
 		</IconButton>
 	</Tooltip>
 	<Tooltip text={m.tunnels()}>
@@ -48,7 +48,7 @@
 				? '!bg-secondary-container !text-on-secondary-container'
 				: ''}
 		>
-			<span class="material-symbols-outlined">linear_scale</span>
+			<Icon name="linear_scale" />
 		</IconButton>
 	</Tooltip>
 	<div class="mt-auto flex flex-col items-center gap-2 pb-2">
@@ -59,7 +59,7 @@
 					? '!bg-secondary-container !text-on-secondary-container'
 					: ''}
 			>
-				<span class="material-symbols-outlined">help</span>
+				<Icon name="help" />
 			</IconButton>
 		</Tooltip>
 	</div>
