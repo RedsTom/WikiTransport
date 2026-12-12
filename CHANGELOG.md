@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.19.0-beta (2026-12-12)
+
+**EN:** Modernized UI with shadcn-svelte, Feather icons & color picker
+
+- Migrated UI components to `shadcn-svelte` (`bits-ui`), removing legacy Material 3 CSS (`m3.css`) and `@melt-ui/svelte` usages
+- Replaced Material Symbols with SVG Feather icons across the app and user guide
+- Integrated `svelte-awesome-color-picker` in a `shadcn-svelte` popover with dynamic swatches from colors already used in the project
+- Unified border radii and control heights, widened the landing and projects pages (`max-w-6xl`), redesigned cards, and made all right-panel editor inputs full-width
+- Updated GTM container ID and initialization event
+
+**FR:** Refonte de l'interface avec shadcn-svelte, Feather Icons et sélecteur de couleur
+
+- Migration des composants UI vers `shadcn-svelte` (`bits-ui`), avec suppression de `m3.css` et des usages de `@melt-ui/svelte`
+- Remplacement de Material Symbols par les icônes SVG Feather dans toute l'application et le guide
+- Intégration de `svelte-awesome-color-picker` dans un `Popover` `shadcn-svelte` avec palette dynamique issue des couleurs déjà utilisées dans le projet
+- Uniformisation des rayons de bordure et hauteurs de contrôles, élargissement des pages Accueil et Projets (`max-w-6xl`), refonte des cartes et champs pleine largeur dans les panneaux de droite de l'éditeur
+- Mise à jour de l'identifiant GTM et de son événement d'initialisation
+
 ## 0.18.0-beta (2026-12-12)
 
 **EN:** Google Analytics & cookie consent banner
